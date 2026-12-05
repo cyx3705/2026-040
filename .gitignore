@@ -45,6 +45,8 @@ work/
 # Local and generated files
 b-Office/technical-report/output/
 b-Office/technical-report/tmp/
+b-Office/intro-video/output/
+b-Office/intro-video/tmp/
 *.bak
 *.cache
 *.log

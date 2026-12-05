@@ -31,7 +31,9 @@
     ],
     "generatedRoots": [
       "b-Office/technical-report/output",
-      "b-Office/technical-report/tmp"
+      "b-Office/technical-report/tmp",
+      "b-Office/intro-video/output",
+      "b-Office/intro-video/tmp"
     ],
     "archiveRoots": [],
     "allowedRootDirectoryPrefixes": [
@@ -71,6 +73,7 @@
     "testReaderSessionNative": "uv run --project b-Code-Echo python b-Code-Echo/tests/native_session_acceptance.py",
     "testApiComparison": "uv run --project b-Code-Echo python b-Code-Echo/tests/api_comparison.py --mode native --out b-Office/technical-report/tmp/bench/native.json",
     "reportBuild": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\b-Office\\technical-report\\build.ps1",
+    "videoBuild": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\b-Office\\intro-video\\build.ps1",
     "testRecoveryBrowser": "node b-Code-Reader/tests/recovery_browser.cjs",
     "testYouTubeUpgradeBrowser": "node b-Code-YouTube/tests/youtube_browser.cjs --upgrade",
     "testYouTubeUpgradeLive": "node b-Code-YouTube/tests/youtube_browser.cjs --live --upgrade"
@@ -80,6 +83,11 @@
       "id": "technical-report",
       "path": "b-Office/technical-report",
       "purpose": "REPORT-001：基于现有实现与历史工程记录的英文短技术报告；main.tex 为权威源，build.ps1 生成 PDF 和独立源码包，不自动发布"
+    },
+    {
+      "id": "intro-video",
+      "path": "b-Office/intro-video",
+      "purpose": "基于 technical-report 分支的无配音 1080p 产品与技术架构介绍视频：scene.html 为模拟录制与动画图解源，compose_music.py 合成原创配乐，build.ps1 生成 output/echo-intro.mp4（不自动发布）"
     },
     {
       "id": "browser-extension",
@@ -144,6 +152,8 @@
   "contextExclusions": [
     "b-Office/technical-report/output/**",
     "b-Office/technical-report/tmp/**",
+    "b-Office/intro-video/output/**",
+    "b-Office/intro-video/tmp/**",
     "b-Publish/**",
     "**/bin/**",
     "**/obj/**",

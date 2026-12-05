@@ -1,0 +1,1410 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Echo · Core & Demo Intro</title>
+<style>
+  :root, :root[data-theme="light"] {
+    --canvas: #FBFAF7;
+    --surface: #F3F1EC;
+    --surface-2: #EBE9E4;
+    --surface-hover: #E5E3DE;
+    --text: #26231E;
+    --text-2: #6A6458;
+    --accent: #7F5E0F;
+    --accent-wash: rgba(127,94,15,.12);
+    --hairline: #E5E3DE;
+    --hairline-2: #D5D1C8;
+    --ink: #26231E;
+    --on-ink: #FBFAF7;
+    --accent-on-ink: #D9A441;
+    --text-2-on-ink: #ACA593;
+    --teal: #588c80;
+    --warn: #B23A2A;
+    --grid-line: rgba(38,35,30,.04);
+  }
+  :root[data-theme="dark"] {
+    --canvas: #121414;
+    --surface: #1D201F;
+    --surface-2: #191C1B;
+    --surface-hover: #2A2D2C;
+    --text: #E2DAC6;
+    --text-2: #ACA593;
+    --accent: #D9A441;
+    --accent-wash: rgba(217,164,65,.14);
+    --hairline: #2A2D2C;
+    --hairline-2: #343936;
+    --ink: #E2DAC6;
+    --on-ink: #121414;
+    --accent-on-ink: #7F5E0F;
+    --text-2-on-ink: #6A6458;
+    --teal: #6FA89B;
+    --warn: #E07A5F;
+    --grid-line: rgba(226,218,198,.055);
+  }
+  :root {
+    --font: "Noto Sans SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+    --font-en: "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --font-num: "Bahnschrift", "Segoe UI", "Noto Sans SC", sans-serif;
+    --font-mono: "Cascadia Mono", "Consolas", monospace;
+  }
+  *, *::before, *::after {
+    box-sizing: border-box;
+    transition: none !important;
+    animation: none !important;
+  }
+  html, body {
+    margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--canvas); color: var(--text);
+    font: 18px/1.5 var(--font); -webkit-font-smoothing: antialiased;
+  }
+  .viewport {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--canvas);
+  }
+  .bg-grid {
+    position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+  .scene-layer { position: absolute; inset: 0; display: none; z-index: 10; }
+  .scene-layer.active { display: block; }
+
+  /* Full-Screen Ink-Bar Transition Wipe */
+  .wipe-overlay {
+    position: absolute; inset: 0; z-index: 90; pointer-events: none; display: none;
+    background: #26231E; align-items: center; justify-content: center;
+  }
+  .wipe-label {
+    font: 800 56px var(--font-en); color: #FBFAF7; letter-spacing: -.03em;
+    display: flex; align-items: center; gap: 20px;
+  }
+  .wipe-label span { color: #D9A441; font: 700 28px var(--font); }
+
+  /* Floating Kinetic Caption Pills */
+  .float-caption {
+    position: absolute; z-index: 70; pointer-events: none;
+    display: inline-flex; align-items: center; gap: 14px; white-space: nowrap;
+    padding: 13px 26px; border-radius: 14px;
+    background: var(--ink); color: var(--on-ink);
+    font: 600 24.5px/1.3 var(--font); letter-spacing: -.01em;
+    box-shadow: 0 18px 44px rgba(0,0,0,.20);
+  }
+  .float-caption .tag {
+    font: 800 14px var(--font-num); letter-spacing: .06em; white-space: nowrap;
+    padding: 4px 10px; border-radius: 6px;
+    background: var(--accent-on-ink); color: var(--ink);
+  }
+  :root[data-theme="dark"] .float-caption .tag { background: var(--accent); color: #121414; }
+  .float-caption b { color: var(--accent-on-ink); font-weight: 800; }
+  .float-caption code { font: 700 21px var(--font-mono); color: var(--accent-on-ink); }
+
+  /* Floating Tactile Keycaps */
+  .float-keys {
+    position: absolute; z-index: 72; pointer-events: none;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .keycap {
+    display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+    padding: 10px 20px; border-radius: 11px; font: 700 20px var(--font-num);
+    background: var(--canvas); color: var(--text); border: 2px solid var(--ink);
+    box-shadow: 0 6px 0 var(--ink);
+  }
+  .keycap.pressed {
+    background: var(--ink); color: var(--on-ink);
+    transform: translateY(4px); box-shadow: 0 2px 0 var(--ink);
+  }
+  .keycap.gold {
+    background: var(--accent); color: #FBFAF7; border-color: #26231E;
+    box-shadow: 0 4px 0 #26231E;
+  }
+
+  .sim-cursor { position: absolute; z-index: 80; pointer-events: none; width: 34px; height: 34px; }
+  .click-ripple {
+    position: absolute; z-index: 79; pointer-events: none;
+    border-radius: 50%; border: 3px solid var(--accent); transform: translate(-50%, -50%);
+  }
+
+  /* ================= ACT 1: KINETIC HOOK (0 - 8s) ================= */
+  .s1-stage {
+    width: 100%; height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 38px; padding: 60px;
+  }
+  .s1-words { display: flex; align-items: flex-end; gap: 34px; }
+  .s1-w { display: flex; flex-direction: column; align-items: center; padding: 12px 24px; border-radius: 18px; }
+  .s1-w .en { font: 800 92px/1.05 var(--font-en); letter-spacing: -.03em; }
+  .s1-w .zh { font: 600 26px/1.35 var(--font); color: var(--text-2); margin-top: 8px; }
+  .s1-w.ink { background: var(--ink); color: var(--on-ink); }
+  .s1-w.ink .zh { color: var(--accent-on-ink); }
+  .s1-bar-row { width: 1280px; display: flex; align-items: center; gap: 22px; }
+  .s1-bar-row .brand { font: 800 46px var(--font-en); letter-spacing: -.03em; }
+  .s1-ink {
+    flex: 1; height: 38px; border-radius: 9px; background: var(--ink); color: var(--on-ink);
+    display: flex; align-items: center; justify-content: flex-end; padding: 0 20px; gap: 14px;
+    font: 600 17px var(--font-num); overflow: hidden;
+  }
+  .s1-ink .gold { color: var(--accent-on-ink); }
+  .s1-headline { font: 800 66px/1.18 var(--font); letter-spacing: -.03em; margin: 0; text-align: center; }
+  .s1-chips { display: flex; gap: 16px; }
+  .s1-chip { padding: 11px 24px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--hairline-2); font: 600 21px var(--font); }
+
+  /* ================= CORE ANIMATIONS: DIAGRAM 2 & DIAGRAM 1 (8 - 42s) ================= */
+  .core-canvas {
+    width: 100%; height: 100%; padding: 38px 68px; display: flex; flex-direction: column; gap: 20px;
+  }
+  .core-top { display: flex; align-items: center; gap: 20px; flex: none; }
+  .core-top h2 { margin: 0; font: 800 38px var(--font); letter-spacing: -.025em; }
+  .core-ink {
+    flex: 1; height: 34px; border-radius: 8px; background: var(--ink); color: var(--on-ink);
+    display: flex; align-items: center; justify-content: flex-end; padding: 0 18px; gap: 14px;
+    font: 700 15px var(--font-num);
+  }
+  .core-ink .g { color: var(--accent-on-ink); }
+
+  /* ================= ECHO DESKTOP APP (ACTS 4 & 5) ================= */
+  .cam-world { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .echo-full { width: 1920px; height: 1080px; display: flex; flex-direction: column; background: var(--canvas); }
+  .echo-nav {
+    height: 60px; border-bottom: 1px solid var(--hairline-2); flex: none;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 32px;
+  }
+  .echo-brand { font: 700 23px var(--font-en); letter-spacing: -.02em; }
+  .echo-nav-r { display: flex; align-items: center; gap: 12px; }
+  .echo-status { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--text-2); margin-right: 8px; }
+  .echo-status i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: block; }
+  .echo-pill-btn {
+    height: 38px; padding: 0 14px; border: 1px solid var(--hairline-2); border-radius: 10px;
+    display: inline-flex; align-items: center; gap: 7px; font-size: 15px;
+  }
+  .echo-pill-btn b { font-family: var(--font-num); color: var(--accent); }
+  .echo-body { flex: 1; display: grid; grid-template-columns: 270px 1fr; min-height: 0; }
+  .echo-side { border-right: 1px solid var(--hairline-2); padding: 18px 14px; display: flex; flex-direction: column; gap: 11px; }
+  .echo-new { height: 42px; border: 1.5px solid var(--ink); border-radius: 10px; display: flex; align-items: center; justify-content: center; font: 600 15.5px var(--font); }
+  .echo-search { height: 38px; border: 1px solid var(--hairline-2); border-radius: 10px; background: var(--surface); display: flex; align-items: center; padding: 0 12px; font-size: 14.5px; color: var(--text-2); }
+  .echo-conv { padding: 10px 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 2px; }
+  .echo-conv.cur { background: var(--ink); color: var(--on-ink); }
+  .echo-conv .t { font: 600 15px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .echo-conv .m { font: 12.5px var(--font); color: var(--text-2); }
+  .echo-conv.cur .m { color: var(--text-2-on-ink); }
+
+  .echo-main { display: flex; flex-direction: column; min-height: 0; position: relative; }
+  .echo-head-wrap { padding: 18px 260px 12px; border-bottom: 1px solid var(--hairline); flex: none; }
+  .echo-head-row { display: flex; align-items: center; gap: 16px; max-width: 1120px; margin: 0 auto; }
+  .echo-head-row h2 { margin: 0; font: 700 24px var(--font); flex: none; }
+  .echo-ink-bar {
+    flex: 1; height: 30px; border-radius: 7px; background: var(--ink); color: var(--on-ink);
+    display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; font: 500 14px var(--font);
+  }
+  .echo-targets { display: flex; align-items: center; gap: 10px; margin: 12px auto 0; flex-wrap: wrap; max-width: 1120px; }
+  .t-pill { padding: 4px 12px; border-radius: 10px; border: 1px solid var(--hairline-2); display: inline-flex; flex-direction: column; align-items: center; }
+  .t-pill .w { font: 600 15px/1.25 var(--font-en); }
+  .t-pill .g { font: 12px/1.2 var(--font); color: var(--text-2); }
+  .t-pill.used { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .t-pill.used .g { color: var(--text-2-on-ink); }
+
+  .echo-log { flex: 1; padding: 28px 260px; display: flex; flex-direction: column; gap: 22px; overflow: hidden; }
+  .msg { display: flex; flex-direction: column; max-width: 85%; }
+  .msg.ai { align-self: flex-start; }
+  .msg.me { align-self: flex-end; padding: 12px 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--hairline-2); }
+  .msg .role { font: 700 13px var(--font-num); letter-spacing: .06em; color: var(--accent); margin-bottom: 5px; }
+  .msg.me .role { text-align: right; }
+  .words-flow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 5px; }
+  .w-tok { display: inline-flex; flex-direction: column; align-items: center; padding: 2px 4px; border-radius: 6px; position: relative; }
+  .w-tok.hl { background: var(--surface-hover); }
+  .w-tok .en { font: 500 22px/1.35 var(--font-en); }
+  .w-tok .zh { font: 13.5px/1.3 var(--font); color: var(--text-2); min-height: 18px; white-space: nowrap; }
+  .w-tok.learned .zh { visibility: hidden; }
+  .w-tok.pending .zh { color: var(--accent); opacity: .75; }
+  .w-tok.degraded .zh { text-decoration: underline wavy var(--accent); text-underline-offset: 3px; }
+  .w-tok.target .en { color: var(--accent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .w-punct { font: 500 22px/1.35 var(--font-en); padding-top: 2px; }
+  .w-badge {
+    position: absolute; top: calc(100% + 6px); left: 0; white-space: nowrap; z-index: 30;
+    padding: 6px 12px; border-radius: 8px; background: var(--ink); color: var(--on-ink); font: 600 13px var(--font);
+  }
+
+  .echo-composer { padding: 16px 160px 26px; border-top: 1px solid var(--hairline-2); background: var(--canvas); flex: none; }
+  .comp-row { display: flex; gap: 12px; align-items: stretch; max-width: 1120px; margin: 0 auto; }
+  .lvl-box { width: 90px; border: 1px solid var(--hairline-2); border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .comp-main { flex: 1; border: 1.5px solid var(--ink); border-radius: 15px; background: var(--canvas); display: flex; flex-direction: column; }
+  .sug-grid { padding: 9px 10px 8px; border-bottom: 1px solid var(--hairline-2); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; min-height: 66px; }
+  .cand { border: 1px solid transparent; border-radius: 10px; padding: 5px 10px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .cand.sel { background: var(--ink); color: var(--on-ink); }
+  .cand.dict { border: 1px dashed var(--hairline-2); }
+  .cand .t { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+  .cand .n { font: 700 12px var(--font-num); color: var(--accent); }
+  .cand.sel .n { color: var(--accent-on-ink); }
+  .cand .w { font: 500 17.5px/1.25 var(--font-en); overflow: hidden; text-overflow: ellipsis; }
+  .cand .g { font-size: 12.5px; color: var(--text-2); padding-left: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cand.sel .g { color: var(--text-2-on-ink); }
+  .sug-msg { grid-column: 1 / -1; display: flex; align-items: center; padding-left: 10px; font-size: 14.5px; color: var(--text-2); }
+  .inp-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 12px 11px 18px; min-height: 54px; }
+  .inp-txt { font: 500 19.5px/1.4 var(--font-en); display: flex; align-items: center; flex-wrap: wrap; }
+  .caret { display: inline-block; width: 2px; height: 24px; background: var(--text); margin-left: 2px; }
+  .ime-inline {
+    display: inline-flex; align-items: center; gap: 6px; margin-left: 3px; padding: 2px 9px;
+    background: var(--canvas); border: 2px solid var(--accent); border-radius: 6px;
+    font: 600 18px var(--font); position: relative;
+  }
+  .ime-cand-bar {
+    position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40;
+    background: var(--canvas); border: 1.5px solid var(--ink); border-radius: 9px;
+    padding: 6px 12px; white-space: nowrap; font-size: 14.5px;
+    display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 20px rgba(0,0,0,.12);
+  }
+  .send-btn { height: 38px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 10px; font: 600 15px var(--font); display: grid; place-items: center; }
+  .send-btn.on { background: var(--ink); color: var(--on-ink); }
+  .dbg-box { width: 124px; border: 1px solid var(--hairline-2); border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 12.5px; }
+  .dbg-r { display: flex; justify-content: space-between; align-items: center; }
+  .dbg-v { padding: 1px 7px; border-radius: 5px; background: var(--surface); border: 1px solid var(--hairline-2); font: 600 13px var(--font-num); }
+  .dbg-ms { font: 800 13px var(--font-num); color: var(--accent); }
+
+  /* ================= ACT 6: BROWSER EXTENSION (82 - 106s) ================= */
+  .edge-chrome {
+    height: 52px; background: var(--surface-2); border-bottom: 1px solid var(--hairline-2);
+    display: flex; align-items: center; padding: 0 24px; gap: 14px; flex: none;
+  }
+  .edge-dots { display: flex; gap: 7px; }
+  .edge-dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--hairline-2); display: block; }
+  .edge-url { flex: 1; height: 34px; background: var(--canvas); border: 1px solid var(--hairline-2); border-radius: 8px; display: flex; align-items: center; padding: 0 14px; font: 500 15px var(--font-mono); color: var(--text-2); }
+  .edge-ext-pill { height: 34px; padding: 0 14px; border-radius: 8px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--on-ink); display: flex; align-items: center; gap: 8px; font: 700 14px var(--font); }
+  .edge-ext-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-on-ink); }
+
+  .floating-popover {
+    position: absolute; top: 60px; right: 24px; width: 340px; z-index: 65;
+    padding: 16px 18px 18px; background: var(--canvas); border: 1.5px solid var(--ink); border-radius: 14px;
+    box-shadow: 0 20px 52px rgba(0,0,0,.22); display: flex; flex-direction: column; gap: 10px;
+  }
+  .pop-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 9px; border-bottom: 1px solid var(--hairline-2); }
+  .pop-top h3 { margin: 0; font: 700 18px var(--font); }
+  .pop-st { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  .pop-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .pop-sec { display: flex; align-items: center; gap: 10px; font: 700 14.5px var(--font); margin: 2px 0; }
+  .pop-sec i { flex: 1; height: 23px; padding: 0 9px; border-radius: 6px; background: var(--ink); color: var(--on-ink); font: 500 12.5px/23px var(--font); font-style: normal; text-align: right; }
+  .pop-btn { height: 38px; border: 1px solid var(--ink); border-radius: 9px; display: flex; align-items: center; justify-content: center; font: 600 14px var(--font); }
+  .pop-btn.primary { background: var(--ink); color: var(--on-ink); }
+  .pop-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+  .chk { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--ink); display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+  .chk.on { background: var(--ink); color: var(--on-ink); }
+
+  .reader-doc { flex: 1; padding: 54px 260px; display: flex; flex-direction: column; gap: 28px; background: var(--canvas); }
+  .reader-h1 { font: 800 42px/1.18 var(--font-en); margin: 0; letter-spacing: -.025em; }
+  .reader-p { font: 400 24px/1.95 var(--font-en); margin: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 7px; }
+  .reader-dark { padding: 28px 34px; border-radius: 18px; background: #1D201F; color: #E2DAC6; display: flex; flex-direction: column; gap: 10px; }
+  .rw { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.2; position: relative; }
+  .rw .en { font: inherit; color: inherit; }
+  .rw .zh { font: 500 14px/1.3 var(--font); white-space: nowrap; min-height: 18px; color: color-mix(in srgb, currentColor 92%, #588c80); }
+  .rw.dark .zh { color: color-mix(in srgb, #E2DAC6 92%, #588c80); }
+  .rw.link .en { color: #1A5FB4; text-decoration: underline; }
+  .rw.link .zh { color: color-mix(in srgb, #1A5FB4 92%, #588c80); }
+  .rw.known .zh { visibility: hidden; }
+  .rw.pending .zh { opacity: .6; }
+
+  .yt-full { flex: 1; background: #0C0E0E; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 34px 72px 32px; color: #F4F2ED; }
+  .yt-slots { width: 1460px; margin: auto; display: grid; grid-template-rows: 1fr 1fr; gap: 14px; position: relative; z-index: 6; }
+  .yt-slot { min-height: 102px; background: rgba(18,20,20,.84); border-radius: 10px; padding: 14px 28px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; border: 1px solid rgba(255,255,255,.09); }
+  .yt-slot.cur { box-shadow: inset 5px 0 0 #dcebe6; }
+  .yt-slot.hist { opacity: .85; }
+  .yt-tok { display: inline-flex; flex-direction: column; align-items: center; min-width: 58px; }
+  .yt-tok .en { font: 600 30px/1.25 var(--font-en); color: #fff; }
+  .yt-tok .zh { font: 500 16px/1.3 var(--font); color: #dcebe6; min-height: 21px; }
+  .yt-hud-bottom { position: relative; z-index: 6; display: flex; flex-direction: column; gap: 14px; }
+  .yt-bar-bg { height: 7px; background: rgba(255,255,255,.22); border-radius: 4px; overflow: hidden; }
+  .yt-bar-fg { height: 100%; background: #D9A441; }
+  .yt-look-strip { background: rgba(29,32,31,.92); border: 1px solid #343936; border-radius: 14px; padding: 14px 24px; }
+
+  /* ================= ACT 7: RESULTS SLAM & OUTRO (106 - 112s) ================= */
+  .slam-stage { width: 100%; height: 100%; padding: 48px 80px; display: flex; flex-direction: column; justify-content: center; gap: 32px; }
+  .slam-grid { display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); gap: 26px; flex: 1; max-height: 760px; }
+  .slam-card { background: var(--surface); border: 1.5px solid var(--hairline-2); border-radius: 20px; padding: 34px 40px; display: flex; flex-direction: column; justify-content: space-between; }
+  .slam-card.hero { border-color: var(--ink); background: var(--canvas); }
+  .slam-num { font: 800 80px/1.0 var(--font-num); color: var(--accent); letter-spacing: -.03em; }
+  .slam-sub { font: 18px var(--font); color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="viewport" id="viewport">
+  <div class="bg-grid"></div>
+
+  <!-- ACT 1: KINETIC HOOK (0 - 8s) -->
+  <section class="scene-layer" id="act1">
+    <div class="s1-stage" id="s1-stage">
+      <div class="s1-words" id="s1-words"></div>
+      <div class="s1-bar-row">
+        <span class="brand">Echo</span>
+        <div class="s1-ink" id="s1-ink">
+          <span>2026-040</span><span class="gold">·</span>
+          <span>本地单卡 · 前缀缓存复用 + KV 分支翻译</span>
+        </div>
+      </div>
+      <h1 class="s1-headline" id="s1-title">说不连贯英语，也能和 AI 聊</h1>
+      <div class="s1-chips" id="s1-chips">
+        <span class="s1-chip">模型给出下一词分布</span>
+        <span class="s1-chip">学习者充当解码器</span>
+        <span class="s1-chip">分支翻译零重算</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACT 2: CORE ANIMATION 1 — USER'S DIAGRAM 2 (8 - 24s, DARK BLUEPRINT) -->
+  <section class="scene-layer" id="act2">
+    <div class="core-canvas">
+      <div class="core-top">
+        <h2>逐词造句与前缀缓存复用</h2>
+        <div class="core-ink">
+          <span>核心机制 01</span><span class="g">·</span><span>一次前向读取 Top-20 + 人工选词 + 前缀缓存复用</span>
+        </div>
+      </div>
+      <div style="flex:1; min-height:0;" id="act2-svg-wrap"></div>
+    </div>
+  </section>
+
+  <!-- ACT 3: CORE ANIMATION 2 — USER'S DIAGRAM 1 (24 - 42s, DARK BLUEPRINT) -->
+  <section class="scene-layer" id="act3">
+    <div class="core-canvas">
+      <div class="core-top">
+        <h2>KV 分支翻译</h2>
+        <div class="core-ink">
+          <span>核心机制 02</span><span class="g">·</span><span>共享主链路 KV 上下文，正交分叉选义、译完即释放</span>
+        </div>
+      </div>
+      <div style="flex:1; min-height:0;" id="act3-svg-wrap"></div>
+    </div>
+  </section>
+
+  <!-- ACTS 4 & 5: FULL-BLEED ECHO DESKTOP APP (42 - 82s) -->
+  <section class="scene-layer" id="act45">
+    <div class="cam-world" id="s23-cam">
+      <div class="echo-full">
+        <header class="echo-nav">
+          <div class="echo-brand">Echo</div>
+          <div class="echo-nav-r">
+            <div class="echo-status"><i></i><span>本地引擎就绪</span></div>
+            <span class="echo-pill-btn">单词表</span>
+            <span class="echo-pill-btn">词典 <b id="e-dict-cnt">127</b></span>
+          </div>
+        </header>
+        <div class="echo-body">
+          <aside class="echo-side">
+            <div class="echo-new">+ 新对话</div>
+            <div class="echo-search">搜索对话…</div>
+            <div class="echo-conv cur"><span class="t" id="e-side-t">周末计划与英语练习</span><span class="m" id="e-side-m">今天 18:40 · B1</span></div>
+            <div class="echo-conv"><span class="t">练词 · CET6 L1 1-1</span><span class="m">今天 16:12 · 4/8</span></div>
+            <div class="echo-conv"><span class="t">机场值机与行李托运</span><span class="m">昨天 21:05 · A2</span></div>
+          </aside>
+          <div class="echo-main">
+            <div class="echo-head-wrap">
+              <div class="echo-head-row">
+                <h2 id="e-head-t">周末计划与英语练习</h2>
+                <div class="echo-ink-bar" id="e-ink-bar">qwen3:8b · 本地运行</div>
+              </div>
+              <div class="echo-targets" id="e-targets" style="display:none;">
+                <span style="font-size:14.5px; color:var(--text-2);">练习词 <b style="font-family:var(--font-num); color:var(--accent);" id="e-t-cnt">3/8</b></span>
+                <span class="t-pill used"><span class="w">universe</span><span class="g">宇宙</span></span>
+                <span class="t-pill used"><span class="w">space</span><span class="g">太空</span></span>
+                <span class="t-pill used"><span class="w">orbit</span><span class="g">轨道</span></span>
+                <span class="t-pill" id="e-pill-reunite"><span class="w">reunite</span><span class="g">重聚</span></span>
+                <span class="t-pill"><span class="w">gravity</span><span class="g">重力</span></span>
+                <span class="t-pill"><span class="w">signal</span><span class="g">信号</span></span>
+              </div>
+            </div>
+            <div class="echo-log" id="e-log"></div>
+            <div class="echo-composer">
+              <div class="comp-row">
+                <div class="lvl-box">
+                  <span style="font-size:12px; color:var(--text-2);">难度</span>
+                  <span style="font:700 17px var(--font-num);">B1</span>
+                  <span style="font-size:12px; color:var(--text-2);">长度 适中</span>
+                </div>
+                <div class="comp-main">
+                  <div class="sug-grid" id="e-sug"></div>
+                  <div class="inp-row">
+                    <div class="inp-txt" id="e-inp"></div>
+                    <div class="send-btn" id="e-send">发送</div>
+                  </div>
+                </div>
+                <div class="dbg-box">
+                  <span style="font-size:11.5px; color:var(--text-2);">调试</span>
+                  <div class="dbg-r"><span>候选</span><span class="dbg-v">5</span></div>
+                  <div class="dbg-r"><span>并发</span><span class="dbg-v">2</span></div>
+                  <span class="dbg-ms" id="e-dbg-ms">5.3 ms</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACT 6: BROWSER EXTENSION v0.6.0 (82 - 106s) -->
+  <section class="scene-layer" id="act6">
+    <div class="cam-world" id="s4-cam">
+      <div class="echo-full">
+        <div class="edge-chrome">
+          <div class="edge-dots"><i></i><i></i><i></i></div>
+          <div class="edge-url" id="s4-url">https://en.example.org/reading/river-economics</div>
+          <div class="edge-ext-pill"><span class="dot"></span><span>Echo 伴读 0.6.0</span></div>
+        </div>
+
+        <div class="reader-doc" id="s4-web">
+          <h1 class="reader-h1">Along the River and the Central Bank</h1>
+          <p class="reader-p" id="s4-p1"></p>
+          <div class="reader-dark">
+            <span style="font:700 13px var(--font-num); color:#D9A441; letter-spacing:.05em;">DARK CARD SECTION · 92% CURRENTCOLOR + 8% #588C80</span>
+            <p class="reader-p" id="s4-p2" style="color:#E2DAC6; font-size:23px;"></p>
+          </div>
+          <p class="reader-p" id="s4-p3" style="font-size:22px; color:var(--text-2);"></p>
+        </div>
+
+        <div class="yt-full" id="s4-yt" style="display:none;">
+          <svg style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;" viewBox="0 0 1920 1028" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <linearGradient id="ytbg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#141A19"/>
+                <stop offset="55%" stop-color="#0E1111"/>
+                <stop offset="100%" stop-color="#1E1810"/>
+              </linearGradient>
+            </defs>
+            <rect width="1920" height="1028" fill="url(#ytbg)"/>
+            <circle cx="1520" cy="240" r="240" fill="rgba(217,164,65,0.09)"/>
+            <path d="M0 720 Q 480 580 960 670 T 1920 620 L 1920 1028 L 0 1028 Z" fill="rgba(88,140,128,0.13)"/>
+          </svg>
+          <div style="position:relative; z-index:6; display:flex; justify-content:space-between; align-items:center;">
+            <span style="padding:7px 14px; border-radius:8px; background:rgba(0,0,0,.55); font:700 15px var(--font-num); color:#D9A441;">YouTube · Shadow DOM 双行交替字幕（原生字幕已隐藏）</span>
+            <span style="padding:7px 14px; border-radius:8px; background:rgba(0,0,0,.55); font:700 15px var(--font-num); color:#dcebe6;" id="s4-yt-time">01:12.0</span>
+          </div>
+          <div class="yt-slots">
+            <div class="yt-slot" id="s4-yt-s0"></div>
+            <div class="yt-slot" id="s4-yt-s1"></div>
+          </div>
+          <div class="yt-hud-bottom">
+            <div class="yt-bar-bg"><div class="yt-bar-fg" id="s4-yt-bar" style="width:30%"></div></div>
+            <div class="yt-look-strip">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <b style="font-size:17px; color:#E2DAC6;">时间轴提前 12 帧预取（约 400 ms @ 30fps）</b>
+                <span style="font:600 14px var(--font-num); color:#D9A441;">提前送去选义 · 到点才显字 · 译完存本地 (60 视频)</span>
+              </div>
+              <svg viewBox="0 0 1700 72" style="width:100%; height:72px;" id="s4-yt-svg"></svg>
+            </div>
+          </div>
+        </div>
+
+        <div id="s4-net" style="flex:1; display:none; padding:56px 120px; background:var(--canvas); flex-direction:column; justify-content:center; gap:30px;">
+          <div style="display:flex; align-items:center; gap:18px;">
+            <h2 style="margin:0; font:800 34px var(--font);">多设备共享主机 · 隐私边界 (NET-001)</h2>
+            <div class="echo-ink-bar" style="height:34px; font-size:15px;">1 份 GPU 模型 + 1 份 user.db</div>
+          </div>
+          <svg viewBox="0 0 1680 560" style="width:100%; height:560px;" id="s4-net-svg"></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="floating-popover" id="s4-popover" style="display:none;">
+      <div class="pop-top"><h3>Echo 伴读</h3><span class="pop-st">已连接 · qwen3:8b</span></div>
+      <div id="s4-pop-web" style="display:flex; flex-direction:column; gap:9px;">
+        <div class="pop-sec"><span>本页</span><i id="s4-pop-state">未开启</i></div>
+        <div class="pop-btn primary" id="s4-pop-btn">开启本页伴读</div>
+        <div class="pop-row"><span class="chk on">✓</span><span>此网站自动开启</span></div>
+        <div class="pop-row"><span class="chk" id="s4-pop-auto"></span><span>所有网页自动开启</span></div>
+      </div>
+      <div id="s4-pop-yt" style="display:none; flex-direction:column; gap:9px;">
+        <div class="pop-sec"><span>YouTube 字幕</span><i>时间轴预取</i></div>
+        <div class="pop-row"><span class="chk on">✓</span><span>字幕伴读 · 提前 12 帧</span></div>
+        <div style="padding:8px 10px; border-radius:8px; background:var(--surface); font:500 13.5px var(--font-en);" id="s4-pop-cap">We walked along the river bank</div>
+        <div class="pop-btn">重新读取字幕</div>
+      </div>
+      <span style="font-size:12px; color:var(--text-2); border-top:1px solid var(--hairline-2); padding-top:8px;">点词收起中文并记为学会 · 链接内 Alt+点击</span>
+    </div>
+  </section>
+
+  <!-- ACT 7: RESULTS SLAM & OUTRO (106 - 112s) -->
+  <section class="scene-layer" id="act7">
+    <div class="slam-stage" id="s7-slam">
+      <div style="display:flex; align-items:center; gap:20px;">
+        <h2 style="margin:0; font:800 38px var(--font);">单卡实测结果</h2>
+        <div class="echo-ink-bar" style="height:34px; font-size:15px;">RTX 4080 Laptop 12GB · qwen3:8b · 2026-10-28 (EVAL-002)</div>
+      </div>
+      <div class="slam-grid" id="s7-grid"></div>
+    </div>
+    <div class="s1-stage" id="s7-outro" style="display:none;">
+      <div class="s1-bar-row" style="width:1280px;">
+        <span class="brand" style="font-size:62px;">Echo</span>
+        <div class="s1-ink" style="height:42px; font-size:18px;">
+          <span>模型只提出</span><span class="gold">·</span><span>学习者决定</span><span class="gold">·</span><span>全部留在本地</span>
+        </div>
+      </div>
+      <div style="display:flex; gap:36px;">
+        <div class="s1-w" style="background:var(--surface); border:1px solid var(--hairline-2);"><span class="en" style="font-size:40px;">5.3 ms</span><span class="zh" style="font-size:18px; color:var(--accent);">击键预测</span></div>
+        <div class="s1-w" style="background:var(--surface); border:1px solid var(--hairline-2);"><span class="en" style="font-size:40px;">14 / 14</span><span class="zh" style="font-size:18px; color:var(--accent);">受限选义</span></div>
+        <div class="s1-w ink"><span class="en" style="font-size:40px;">1 GPU</span><span class="zh" style="font-size:18px;">前缀复用 + KV 分叉</span></div>
+      </div>
+      <p style="font:800 40px var(--font); margin:8px 0 0; letter-spacing:-.02em;">说不连贯英语，也能用自己的话聊下去</p>
+      <p style="font:18px var(--font); color:var(--text-2); margin:0;">2026-040-Echo · technical-report · OneHistory · pinavia</p>
+    </div>
+  </section>
+
+  <!-- Global Floating Overlays -->
+  <div class="float-caption" id="float-cap" style="display:none;"></div>
+  <div class="float-keys" id="float-keys" style="display:none;"></div>
+  <div class="click-ripple" id="ripple" style="display:none;"></div>
+  <svg class="sim-cursor" id="cursor" viewBox="0 0 32 32" style="display:none;">
+    <path d="M4 3l22 11-9 2.5-3.5 9.5z" fill="#26231E" stroke="#FBFAF7" stroke-width="2.2"/>
+  </svg>
+
+  <div class="wipe-overlay" id="wipe"><div class="wipe-label" id="wipe-label"></div></div>
+</div>
+
+<script>
+(() => {
+  const TOTAL = 112.0;
+  window.TOTAL_DURATION = TOTAL;
+
+  const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+  const prog = (t, a, b) => clamp((t - a) / Math.max(1e-6, b - a));
+  const lerp = (a, b, x) => a + (b - a) * x;
+  const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3.2);
+  const easeIO = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  const spring = (x) => {
+    x = clamp(x);
+    if (x === 0 || x === 1) return x;
+    return 1 - Math.exp(-7.5 * x) * Math.cos(10.5 * x);
+  };
+
+  function showCaption(html, tag, pos, animX = 1) {
+    const el = document.getElementById('float-cap');
+    if (!html) { el.style.display = 'none'; return; }
+    el.style.display = 'inline-flex';
+    el.innerHTML = `${tag ? `<span class="tag">${tag}</span>` : ''}<span>${html}</span>`;
+    el.style.left = pos.left ?? 'auto';
+    el.style.right = pos.right ?? 'auto';
+    el.style.top = pos.top ?? 'auto';
+    el.style.bottom = pos.bottom ?? 'auto';
+    const baseTx = pos.center ? '-50%' : '0px';
+    const s = spring(animX);
+    el.style.opacity = clamp(animX * 2.5);
+    el.style.transform = `translate(${baseTx}, ${(1 - s) * 20}px) scale(${0.94 + 0.06 * s})`;
+  }
+
+  function showKeys(items, pos) {
+    const el = document.getElementById('float-keys');
+    if (!items || !items.length) { el.style.display = 'none'; return; }
+    el.style.display = 'flex';
+    el.style.left = pos.left ?? 'auto';
+    el.style.right = pos.right ?? 'auto';
+    el.style.top = pos.top ?? 'auto';
+    el.style.bottom = pos.bottom ?? 'auto';
+    el.style.transform = pos.center ? 'translateX(-50%)' : 'none';
+    el.innerHTML = items.map(k => `<span class="keycap ${k.cls || ''}">${k.label}</span>`).join('');
+  }
+
+  function showRipple(t, clickAt, x, y) {
+    const el = document.getElementById('ripple');
+    const age = t - clickAt;
+    if (age < 0 || age > 0.55) { el.style.display = 'none'; return; }
+    const p = easeOut(age / 0.55);
+    const sz = lerp(12, 92, p);
+    el.style.display = 'block';
+    el.style.left = `${x}px`; el.style.top = `${y}px`;
+    el.style.width = `${sz}px`; el.style.height = `${sz}px`;
+    el.style.opacity = String(1 - p);
+  }
+
+  function showCursor(x, y) {
+    const c = document.getElementById('cursor');
+    if (x == null) { c.style.display = 'none'; return; }
+    c.style.display = 'block';
+    c.style.left = `${x}px`; c.style.top = `${y}px`;
+  }
+
+  function setCamera(el, fx, fy, scale, cy = 540, cx = 960) {
+    const tx = cx - fx * scale;
+    const ty = cy - fy * scale;
+    el.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${scale.toFixed(4)})`;
+  }
+
+  // ---------------- ACT 1: KINETIC HOOK (0 - 8s) ----------------
+  function renderAct1(t) {
+    const words = [
+      { en: 'Say', zh: '说', at: 0.15 },
+      { en: 'what', zh: '你', at: 0.7 },
+      { en: 'you', zh: '想', at: 1.25 },
+      { en: 'mean', zh: '说的', at: 1.8, ink: true },
+    ];
+    document.getElementById('s1-words').innerHTML = words.map(w => {
+      const p = spring(prog(t, w.at, w.at + 0.48));
+      return `
+        <div class="s1-w ${w.ink && t >= 2.2 ? 'ink' : ''}" style="opacity:${clamp(p*2)}; transform:translateY(${(1-p)*24}px) scale(${0.86+0.14*p});">
+          <span class="en">${w.en}</span><span class="zh">${w.zh}</span>
+        </div>
+      `;
+    }).join('');
+    const barP = easeOut(prog(t, 2.5, 3.4));
+    const inkEl = document.getElementById('s1-ink');
+    inkEl.style.transform = `scaleX(${barP})`;
+    inkEl.style.transformOrigin = 'left center';
+
+    const titleP = spring(prog(t, 3.0, 3.8));
+    const titleEl = document.getElementById('s1-title');
+    titleEl.style.opacity = clamp(titleP * 2);
+    titleEl.style.transform = `translateY(${(1 - titleP) * 20}px)`;
+
+    [...document.getElementById('s1-chips').children].forEach((c, i) => {
+      const cp = spring(prog(t, 4.0 + i * 0.4, 4.5 + i * 0.4));
+      c.style.opacity = clamp(cp * 2);
+      c.style.transform = `translateY(${(1 - cp) * 16}px)`;
+    });
+  }
+
+  // ---------------- ACT 2: CORE ANIMATION 1 (DIAGRAM 2: 8 - 24s) ----------------
+  function renderAct2(t) {
+    const dt = t - 8.0; // 0..16s
+    // Phase progression matching user's 4-column diagram:
+    // [上下文] --一次前向--> [下一个token的20种最高的可能] --人工选择--> [词汇A] --一次前向--> [下一个token的20种最高的可能]
+    const p1Arrow = easeOut(prog(dt, 0.8, 2.2));
+    const b2On = dt >= 1.8;
+    const b2Bars = easeOut(prog(dt, 2.0, 4.0));
+    const pickFocus = dt >= 4.5;
+    const p2Arrow = easeOut(prog(dt, 5.2, 6.6));
+    const b3On = dt >= 6.2;
+    const cacheArc = easeOut(prog(dt, 8.2, 10.2));
+    const p3Arrow = easeOut(prog(dt, 10.0, 11.4));
+    const b4On = dt >= 11.0;
+    const b4Bars = easeOut(prog(dt, 11.2, 13.0));
+
+    const candsTop = [
+      { w: 'English', zh: '英语', pct: 88, sel: pickFocus },
+      { w: 'how', zh: '如何', pct: 52 },
+      { w: 'to', zh: '向', pct: 40 },
+      { w: 'more', zh: '更多', pct: 32 },
+      { w: 'about', zh: '关于', pct: 26 },
+    ];
+    const candsNext = [
+      { w: 'with', zh: '用', pct: 74 },
+      { w: 'by', zh: '通过', pct: 58 },
+      { w: 'every', zh: '每天', pct: 46 },
+      { w: 'in', zh: '在…里', pct: 35 },
+      { w: 'and', zh: '和', pct: 29 },
+    ];
+
+    const spark1X = lerp(310, 445, (dt - 0.8) / 1.4);
+    const spark2X = lerp(805, 945, (dt - 5.2) / 1.4);
+    const spark3X = lerp(1265, 1405, (dt - 10.0) / 1.4);
+
+    const wrap = document.getElementById('act2-svg-wrap');
+    wrap.innerHTML = `
+      <svg viewBox="0 0 1784 820" style="width:100%; height:100%;">
+        <defs>
+          <marker id="arr-g" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+            <path d="M0,1 L9,5 L0,9 Z" fill="#D9A441"/>
+          </marker>
+          <marker id="arr-w" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+            <path d="M0,1 L9,5 L0,9 Z" fill="#E2DAC6"/>
+          </marker>
+        </defs>
+
+        <!-- Box 1: 上下文 (matches user's left middle-height box) -->
+        <rect x="30" y="255" width="275" height="170" rx="12" fill="#181B1A" stroke="#6FA89B" stroke-width="2.5"/>
+        <text x="167" y="318" text-anchor="middle" fill="#E2DAC6" font-size="28" font-weight="800">上下文</text>
+        <text x="167" y="356" text-anchor="middle" fill="#6FA89B" font-size="16" font-family="Cascadia Mono, monospace">I want to learn </text>
+        <text x="167" y="392" text-anchor="middle" fill="#ACA593" font-size="15">已缓存前序 KV (seq0)</text>
+
+        <!-- Arrow 1: 一次前向 -->
+        <line x1="308" y1="340" x2="${lerp(308, 438, p1Arrow)}" y2="340" stroke="#D9A441" stroke-width="3" marker-end="${p1Arrow > 0.2 ? 'url(#arr-g)' : ''}"/>
+        ${dt >= 0.8 && dt <= 2.3 ? `<circle cx="${spark1X}" cy="340" r="8" fill="#FBFAF7"/>` : ''}
+        <rect x="324" y="302" width="104" height="28" rx="6" fill="#121414" stroke="#343936"/>
+        <text x="376" y="321" text-anchor="middle" fill="#D9A441" font-size="16" font-weight="700">一次前向</text>
+
+        <!-- Box 2 (Tall): 下一个 token 的 20 种最高的可能 -->
+        <rect x="444" y="45" width="358" height="585" rx="14"
+          fill="${b2On ? '#181B1A' : '#141716'}" stroke="${b2On ? '#E2DAC6' : '#343936'}" stroke-width="2.5" opacity="${b2On ? 1 : 0.4}"/>
+        <text x="623" y="96" text-anchor="middle" fill="#E2DAC6" font-size="23" font-weight="800">下一个 token 的</text>
+        <text x="623" y="130" text-anchor="middle" fill="#D9A441" font-size="23" font-weight="800">20 种最高的可能</text>
+        <line x1="472" y1="150" x2="774" y2="150" stroke="#2E3331" stroke-width="1.5"/>
+
+        ${b2On ? candsTop.map((c, i) => {
+          const y = 172 + i * 66;
+          const bw = 276 * (c.pct / 100) * b2Bars;
+          const isSel = c.sel;
+          return `
+            <rect x="472" y="${y}" width="302" height="52" rx="9" fill="${isSel ? '#D9A441' : '#121414'}" stroke="${isSel ? '#FBFAF7' : '#2E3331'}" stroke-width="${isSel ? 2.5 : 1.2}"/>
+            <rect x="480" y="${y + 38}" width="${bw}" height="6" rx="3" fill="${isSel ? '#121414' : '#6FA89B'}" opacity="${isSel ? 0.45 : 0.7}"/>
+            <text x="488" y="${y + 29}" fill="${isSel ? '#121414' : '#E2DAC6'}" font-size="20" font-weight="700" font-family="Segoe UI, sans-serif">${i + 1}. ${c.w}</text>
+            <text x="758" y="${y + 29}" text-anchor="end" fill="${isSel ? '#121414' : '#ACA593'}" font-size="16" font-weight="600">${c.zh}</text>
+          `;
+        }).join('') : ''}
+        ${b2On ? `
+          <text x="623" y="534" text-anchor="middle" fill="#6A6458" font-size="15">… 其余至多 20 个 token 经离线词典筛选</text>
+          <rect x="486" y="556" width="274" height="44" rx="9" fill="#121414" stroke="#343936"/>
+          <text x="623" y="584" text-anchor="middle" fill="#6FA89B" font-size="16" font-weight="700">半截词不进模型 · 词内 5.0 ms</text>
+        ` : ''}
+
+        <!-- Arrow 2: 人工选择 -->
+        <line x1="806" y1="340" x2="${lerp(806, 938, p2Arrow)}" y2="340" stroke="#D9A441" stroke-width="3" marker-end="${p2Arrow > 0.2 ? 'url(#arr-g)' : ''}"/>
+        ${dt >= 5.2 && dt <= 6.7 ? `<circle cx="${spark2X}" cy="340" r="8" fill="#FBFAF7"/>` : ''}
+        <rect x="822" y="302" width="104" height="28" rx="6" fill="#121414" stroke="#343936"/>
+        <text x="874" y="321" text-anchor="middle" fill="#E2DAC6" font-size="16" font-weight="700">人工选择</text>
+
+        <!-- Box 3 (Tall): 词汇 A -->
+        <rect x="944" y="45" width="316" height="585" rx="14"
+          fill="${b3On ? '#181B1A' : '#141716'}" stroke="${b3On ? '#D9A441' : '#343936'}" stroke-width="2.5" opacity="${b3On ? 1 : 0.4}"/>
+        <text x="1102" y="108" text-anchor="middle" fill="#D9A441" font-size="28" font-weight="800">词汇 A</text>
+        ${b3On ? `
+          <rect x="974" y="218" width="256" height="156" rx="14" fill="#D9A441"/>
+          <text x="1102" y="286" text-anchor="middle" fill="#121414" font-size="38" font-weight="800" font-family="Segoe UI, sans-serif">English</text>
+          <text x="1102" y="328" text-anchor="middle" fill="#121414" font-size="20" font-weight="700">英语 · Shift+空格 确认</text>
+          <rect x="974" y="408" width="256" height="106" rx="12" fill="#121414" stroke="#6FA89B" stroke-width="1.8"/>
+          <text x="1102" y="448" text-anchor="middle" fill="#6FA89B" font-size="17" font-weight="700">前面上下文 KV 全部保留</text>
+          <text x="1102" y="482" text-anchor="middle" fill="#E2DAC6" font-size="17" font-weight="600">仅追加计算 +1 token</text>
+        ` : ''}
+
+        <!-- Prefix Cache Reuse Arc Underneath [上下文] -> [词汇 A] -->
+        ${cacheArc > 0 ? `
+          <path d="M 167 430 C 167 700, 1102 700, 1102 634" fill="none" stroke="#6FA89B" stroke-width="4"
+            stroke-dasharray="1400" stroke-dashoffset="${(1 - cacheArc) * 1400}"/>
+          <rect x="440" y="655" width="420" height="44" rx="10" fill="#121414" stroke="#6FA89B" stroke-width="2"/>
+          <text x="650" y="683" text-anchor="middle" fill="#6FA89B" font-size="19" font-weight="800">前缀缓存复用：最长公共前缀零重算！</text>
+        ` : ''}
+
+        <!-- Arrow 3: 一次前向 -->
+        <line x1="1264" y1="340" x2="${lerp(1264, 1398, p3Arrow)}" y2="340" stroke="#D9A441" stroke-width="3" marker-end="${p3Arrow > 0.2 ? 'url(#arr-g)' : ''}"/>
+        ${dt >= 10.0 && dt <= 11.5 ? `<circle cx="${spark3X}" cy="340" r="8" fill="#FBFAF7"/>` : ''}
+        <rect x="1280" y="302" width="104" height="28" rx="6" fill="#121414" stroke="#343936"/>
+        <text x="1332" y="321" text-anchor="middle" fill="#D9A441" font-size="16" font-weight="700">一次前向</text>
+
+        <!-- Box 4 (Tall): 下一个 token 的 20 种最高的可能 -->
+        <rect x="1404" y="45" width="350" height="585" rx="14"
+          fill="${b4On ? '#181B1A' : '#141716'}" stroke="${b4On ? '#6FA89B' : '#343936'}" stroke-width="2.5" opacity="${b4On ? 1 : 0.4}"/>
+        <text x="1579" y="96" text-anchor="middle" fill="#E2DAC6" font-size="23" font-weight="800">下一个 token 的</text>
+        <text x="1579" y="130" text-anchor="middle" fill="#6FA89B" font-size="23" font-weight="800">20 种最高的可能</text>
+        <line x1="1432" y1="150" x2="1726" y2="150" stroke="#2E3331" stroke-width="1.5"/>
+
+        ${b4On ? candsNext.map((c, i) => {
+          const y = 172 + i * 66;
+          const bw = 270 * (c.pct / 100) * b4Bars;
+          return `
+            <rect x="1432" y="${y}" width="294" height="52" rx="9" fill="#121414" stroke="#2E3331" stroke-width="1.2"/>
+            <rect x="1440" y="${y + 38}" width="${bw}" height="6" rx="3" fill="#D9A441" opacity="0.75"/>
+            <text x="1448" y="${y + 29}" fill="#E2DAC6" font-size="20" font-weight="700" font-family="Segoe UI, sans-serif">${i + 1}. ${c.w}</text>
+            <text x="1710" y="${y + 29}" text-anchor="end" fill="#ACA593" font-size="16">${c.zh}</text>
+          `;
+        }).join('') : ''}
+        ${b4On ? `
+          <rect x="1446" y="546" width="266" height="54" rx="10" fill="#212A27" stroke="#6FA89B"/>
+          <text x="1579" y="580" text-anchor="middle" fill="#6FA89B" font-size="20" font-weight="800">⚡ 增量刷新仅 20.5 ms</text>
+        ` : ''}
+      </svg>
+    `;
+
+    const capTxt =
+      dt < 4.5 ? '开放回合做 <b>一次前向</b>，直接读出下一 token 的前 20 种最高可能' :
+      dt < 8.2 ? '由学习者 <b>人工选择</b> 词汇 A，没有操作绝不擅自写入' :
+      dt < 13.0 ? '<b>前缀缓存复用</b>：保留前序 KV，仅算新词 1 个 token，立刻算出下一层' :
+      '单卡实测中位 <b>5.3 ms</b>（对比提示词工程 JSON 需要 358 ms）';
+    showCaption(capTxt, '原理 01 · 前缀缓存复用', { left: '960px', bottom: '36px', center: true }, prog(dt, 0.2, 0.8));
+  }
+
+  // ---------------- ACT 3: CORE ANIMATION 2 (DIAGRAM 1: 24 - 42s) ----------------
+  function renderAct3(t) {
+    const dt = t - 24.0; // 0..18.0s
+    // Exact 2-row orthogonal topology matching media_1795539075541_c61cbcb8.png:
+    // Bottom: [上下文] -> [下一个token #1] -> [下一个token #2] -> [下一个token #3]
+    // Top:               [翻译分支 #1]       [翻译分支 #2]       [翻译分支 #3]
+    // Orthogonal upward arrows from the horizontal connector just before each token box!
+    const s1On = dt >= 0.8,  f1On = dt >= 1.6,  f1Done = dt >= 3.8;
+    const s2On = dt >= 5.0,  f2On = dt >= 5.8,  f2Done = dt >= 9.0;
+    const s3On = dt >= 10.2, f3On = dt >= 11.0, f3Done = dt >= 13.4;
+
+    const steps = [
+      { x: 458, jx: 384, tok: 'river', zh: '河',   bad: '河流', on: s1On, fork: f1On, done: f1Done, forkStart: 1.6 },
+      { x: 928, jx: 854, tok: 'bank',  zh: '岸',   bad: '银行', on: s2On, fork: f2On, done: f2Done, forkStart: 5.8 },
+      { x: 1398, jx: 1324, tok: 'light', zh: '轻柔的', bad: '灯', on: s3On, fork: f3On, done: f3Done, forkStart: 11.0 },
+    ];
+
+    const wrap = document.getElementById('act3-svg-wrap');
+    wrap.innerHTML = `
+      <svg viewBox="0 0 1784 820" style="width:100%; height:100%;">
+        <defs>
+          <marker id="a-w" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+            <path d="M0,1 L9,5 L0,9 Z" fill="#E2DAC6"/>
+          </marker>
+          <marker id="a-g" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+            <path d="M0,1 L9,5 L0,9 Z" fill="#D9A441"/>
+          </marker>
+        </defs>
+
+        <!-- Bottom Left Context Box -->
+        <rect x="44" y="368" width="276" height="162" rx="12" fill="#181B1A" stroke="#6FA89B" stroke-width="2.5"/>
+        <text x="182" y="432" text-anchor="middle" fill="#E2DAC6" font-size="28" font-weight="800">上下文</text>
+        <text x="182" y="470" text-anchor="middle" fill="#6FA89B" font-size="16">共享前缀 KV (seq0)</text>
+        <text x="182" y="500" text-anchor="middle" fill="#ACA593" font-size="15">We walked along the …</text>
+
+        ${steps.map((st, idx) => {
+          const prevRight = idx === 0 ? 320 : steps[idx - 1].x + 296;
+          const mainProg = easeOut(prog(dt, idx === 0 ? 0.8 : idx === 1 ? 5.0 : 10.2, (idx === 0 ? 0.8 : idx === 1 ? 5.0 : 10.2) + 0.8));
+          const forkProg = st.fork ? easeOut(prog(dt, st.forkStart, st.forkStart + 1.1)) : 0;
+          const pipeLen = 284; // 240 vertical + 74 horizontal approx
+          const activeFork = st.fork && !st.done;
+          const beadU = activeFork ? ((dt - st.forkStart) * 0.75) % 1 : 0;
+          const bx = beadU < 0.78 ? st.jx : lerp(st.jx, st.x, (beadU - 0.78) / 0.22);
+          const by = beadU < 0.78 ? lerp(449, 178, beadU / 0.78) : 178;
+
+          return `
+            <!-- Main horizontal line -->
+            <line x1="${prevRight}" y1="449" x2="${lerp(prevRight, st.x - 4, mainProg)}" y2="449"
+              stroke="${st.on ? '#E2DAC6' : '#343936'}" stroke-width="3" marker-end="${mainProg > 0.3 ? 'url(#a-w)' : ''}"/>
+
+            <!-- Orthogonal Upward T-junction into 翻译分支 -->
+            <path d="M ${st.jx} 449 L ${st.jx} 178 L ${st.x - 4} 178" fill="none"
+              stroke="${activeFork ? '#D9A441' : st.done ? '#6FA89B' : '#343936'}"
+              stroke-width="${activeFork ? 3.5 : 2.5}"
+              stroke-dasharray="360" stroke-dashoffset="${st.fork ? (1 - forkProg) * 360 : 360}"
+              marker-end="${forkProg > 0.85 ? 'url(#a-g)' : ''}"/>
+            ${activeFork && forkProg > 0.7 ? `<circle cx="${bx}" cy="${by}" r="7.5" fill="#FBFAF7"/>` : ''}
+
+            <!-- Top Row: 翻译分支 Box -->
+            <rect x="${st.x}" y="96" width="296" height="164" rx="12"
+              fill="${activeFork ? '#211D13' : st.done ? '#18211E' : '#151817'}"
+              stroke="${activeFork ? '#D9A441' : st.done ? '#6FA89B' : '#343936'}"
+              stroke-width="${activeFork ? 3 : 2}" opacity="${st.fork ? 1 : 0.35}"/>
+            <text x="${st.x + 148}" y="142" text-anchor="middle" fill="${activeFork ? '#D9A441' : st.done ? '#6FA89B' : '#ACA593'}" font-size="24" font-weight="800">翻译分支</text>
+            ${st.done ? `
+              <rect x="${st.x + 48}" y="164" width="200" height="46" rx="9" fill="#6FA89B"/>
+              <text x="${st.x + 148}" y="195" text-anchor="middle" fill="#121414" font-size="22" font-weight="800">选中「${st.zh}」✓</text>
+              <text x="${st.x + 148}" y="238" text-anchor="middle" fill="#ACA593" font-size="14">已释放分支 (零残留)</text>
+            ` : activeFork ? `
+              <text x="${st.x + 148}" y="182" text-anchor="middle" fill="#E2DAC6" font-size="17" font-weight="600">共享左侧 KV · 不看后文</text>
+              <text x="${st.x + 148}" y="216" text-anchor="middle" fill="#D9A441" font-size="17" font-weight="700">词典选义：${st.zh} / ${st.bad}</text>
+            ` : `
+              <text x="${st.x + 148}" y="196" text-anchor="middle" fill="#6A6458" font-size="16">等待主链到达此词…</text>
+            `}
+
+            <!-- Bottom Row: 下一个 token Box -->
+            <rect x="${st.x}" y="368" width="296" height="162" rx="12"
+              fill="${st.on ? '#181B1A' : '#141716'}"
+              stroke="${st.on ? (idx === 1 && s2On && !f2Done ? '#D9A441' : '#E2DAC6') : '#343936'}"
+              stroke-width="2.5" opacity="${st.on ? 1 : 0.35}"/>
+            <text x="${st.x + 148}" y="416" text-anchor="middle" fill="#ACA593" font-size="20" font-weight="700">下一个 token</text>
+            ${st.on ? `
+              <text x="${st.x + 148}" y="468" text-anchor="middle" fill="#E2DAC6" font-size="36" font-weight="800" font-family="Segoe UI, sans-serif">${st.tok}</text>
+              <text x="${st.x + 148}" y="504" text-anchor="middle" fill="${st.done ? '#D9A441' : '#6A6458'}" font-size="18" font-weight="700">${st.done ? `回填释义：${st.zh}` : '主链继续吐词中…'}</text>
+            ` : ''}
+          `;
+        }).join('')}
+
+        <!-- Summary Strip explaining why this matters -->
+        <rect x="44" y="612" width="1650" height="106" rx="14" fill="#181B1A" stroke="#343936" stroke-width="1.5"/>
+        <text x="80" y="656" fill="#D9A441" font-size="20" font-weight="800">单模型、统一 KV 池、绝不重算前文：</text>
+        <text x="80" y="692" fill="#E2DAC6" font-size="18.5">
+          主链每生成一个词，翻译分支直接借用同一份上下文 KV 在词典候选中选出最贴合的中文（如 river <tspan fill="#D9A441" font-weight="700">bank → 岸</tspan>），用完即销毁；网页与字幕也复用同一分支机制。
+        </text>
+      </svg>
+    `;
+
+    const capTxt =
+      dt < 5.0 ? '主链继续生成英文，每次分叉直接共享已算好的上下文 KV' :
+      dt < 10.2 ? '生成到 <b>bank</b> 时向上分叉：借用左侧 <code>river</code> 语境选中「岸」而非「银行」' :
+      dt < 14.5 ? '每条翻译分支只在词典义项中选 1 次，<b>译完立即销毁</b>，绝不拖慢主链' :
+      '核心原理讲清，下面直接看 Echo 与浏览器扩展的 <b>实际使用录制</b> →';
+    showCaption(capTxt, '原理 02 · KV 分支翻译', { left: '960px', bottom: '36px', center: true }, prog(dt, 0.2, 0.8));
+  }
+
+  // ---------------- ACTS 4 & 5: LIVE ECHO APP RECORDINGS (42 - 82s) ----------------
+  function renderAct45(t) {
+    const cam = document.getElementById('s23-cam');
+    const logEl = document.getElementById('e-log');
+    const sugEl = document.getElementById('e-sug');
+    const inpEl = document.getElementById('e-inp');
+    const sendEl = document.getElementById('e-send');
+    const dbgMs = document.getElementById('e-dbg-ms');
+    const dictCnt = document.getElementById('e-dict-cnt');
+    const targetsEl = document.getElementById('e-targets');
+    const headT = document.getElementById('e-head-t');
+    const sideT = document.getElementById('e-side-t');
+    const inkBar = document.getElementById('e-ink-bar');
+
+    const caretOn = Math.floor(t * 2.4) % 2 === 0;
+    const caret = `<span class="caret" style="opacity:${caretOn ? 1 : 0.12}"></span>`;
+    const setCands = (list, selIdx) => {
+      sugEl.innerHTML = list.map((c, i) => `
+        <div class="cand ${i === selIdx ? 'sel' : ''} ${c.dict ? 'dict' : ''}">
+          <div class="t"><span class="n">${i + 1}</span><span class="w">${c.w}</span></div>
+          <div class="g">${c.g}${c.dict ? ' · 词典' : ''}</div>
+        </div>
+      `).join('');
+    };
+
+    const cands1 = [{ w:'English',g:'英语' },{ w:'how',g:'如何' },{ w:'to',g:'向' },{ w:'more',g:'更多' },{ w:'about',g:'关于' }];
+    const cands2 = [{ w:'with',g:'用' },{ w:'by',g:'通过' },{ w:'every',g:'每天' },{ w:'in',g:'在…里' },{ w:'and',g:'和' }];
+    const cands3 = [{ w:'make',g:'制作' },{ w:'maker',g:'制造者',dict:1 },{ w:'makeup',g:'构成',dict:1 },{ w:'making',g:'制作中',dict:1 },{ w:'makeshift',g:'权宜的',dict:1 }];
+    const cands4 = [{ w:'and',g:'和' },{ w:'on',g:'在…上' },{ w:'every',g:'每个' },{ w:'when',g:'当…时' },{ w:'with',g:'和…一起' }];
+
+    if (t < 66.0) {
+      // ACT 4 (42 - 66s): Decoder + Ctrl CN->EN
+      const dt = t - 42.0; // 0..24s
+      targetsEl.style.display = 'none'; dictCnt.textContent = '127';
+      headT.textContent = '周末计划与英语练习'; sideT.textContent = '周末计划与英语练习';
+      inkBar.textContent = 'qwen3:8b · 本地运行';
+      const sentIce = dt >= 21.5;
+
+      logEl.innerHTML = `
+        <div class="msg ai">
+          <span class="role">ECHO</span>
+          <div class="words-flow">
+            <span class="w-tok"><span class="en">What</span><span class="zh">什么</span></span>
+            <span class="w-tok learned"><span class="en">do</span><span class="zh">助</span></span>
+            <span class="w-tok learned"><span class="en">you</span><span class="zh">你</span></span>
+            <span class="w-tok"><span class="en">usually</span><span class="zh">通常</span></span>
+            <span class="w-tok learned"><span class="en">do</span><span class="zh">做</span></span>
+            <span class="w-tok learned"><span class="en">on</span><span class="zh">在</span></span>
+            <span class="w-tok"><span class="en">weekends</span><span class="zh">周末</span></span>
+            <span class="w-punct">?</span>
+          </div>
+        </div>
+        ${sentIce ? `<div class="msg me"><span class="role">YOU</span><div style="font:500 22px var(--font-en)">I like eating ice cream.</div></div>` : ''}
+      `;
+
+      // Zoom 1.44x on Composer during dt=2.0..21.5
+      if (dt < 2.0) {
+        setCamera(cam, 960, 540, 1.0, 540);
+      } else if (dt < 3.0) {
+        const z = easeIO((dt - 2.0) / 1.0);
+        setCamera(cam, lerp(960, 1095, z), lerp(540, 965, z), lerp(1.0, 1.44, z), lerp(540, 892, z));
+      } else if (dt < 21.2) {
+        setCamera(cam, 1095, 965, 1.44, 892);
+      } else {
+        const z = easeIO(prog(dt, 21.2, 22.3));
+        setCamera(cam, lerp(1095, 960, z), lerp(965, 540, z), lerp(1.44, 1.0, z), lerp(892, 540, z));
+      }
+
+      sendEl.className = sentIce ? 'send-btn on' : 'send-btn';
+
+      if (dt < 2.6) {
+        sugEl.innerHTML = `<div class="sug-msg">预测下一个词…</div>`;
+        inpEl.innerHTML = `${caret}`;
+        dbgMs.textContent = '5.3 ms';
+        showKeys(null);
+        showCaption('打开本地 Echo · 打字时候选就在输入框正上方就位', '真实使用录制', { right: '80px', top: '230px' }, prog(dt, 0.2, 0.8));
+      } else if (dt < 9.0) {
+        if (dt < 4.6) {
+          const s = 'I want to learn ';
+          const n = Math.min(s.length, Math.floor(prog(dt, 2.6, 4.2) * s.length));
+          inpEl.innerHTML = `<span>${s.slice(0, n)}</span>${caret}`;
+          if (n < s.length) { sugEl.innerHTML = `<div class="sug-msg">词内击键 0 前向 · 5.0 ms</div>`; dbgMs.textContent = '5.0 ms'; }
+          else { setCands(cands1, 0); dbgMs.textContent = '20.5 ms'; }
+          showKeys([{ label: 'Shift + W/S 选词' }, { label: 'Shift + 空格 确认' }], { left: '960px', top: '570px', center: true });
+        } else if (dt < 7.2) {
+          const sel = dt < 5.4 ? 0 : dt < 6.3 ? 1 : 0;
+          inpEl.innerHTML = `<span>I want to learn </span>${caret}`;
+          setCands(cands1, sel); dbgMs.textContent = '20.5 ms';
+          showKeys([{ label: 'Shift + S', cls: dt >= 5.4 && dt < 6.3 ? 'pressed' : '' }, { label: 'Shift + W', cls: dt >= 6.3 ? 'pressed' : '' }, { label: 'Shift + 空格' }], { left: '960px', top: '570px', center: true });
+        } else {
+          inpEl.innerHTML = `<span>I want to learn English </span>${caret}`;
+          setCands(cands2, 0); dbgMs.textContent = '20.5 ms';
+          showKeys([{ label: 'Shift + 空格 · 已选定 English', cls: 'gold' }], { left: '960px', top: '570px', center: true });
+          showRipple(t, 49.2, 620, 810);
+        }
+        showCaption('用 <code>Shift+W/S</code> 切换，<code>Shift+空格</code> 选定并立即刷新下一层', '逐词造句', { left: '960px', top: '460px', center: true }, prog(dt, 2.7, 3.2));
+      } else if (dt < 12.6) {
+        const part = dt < 9.8 ? 'm' : dt < 10.6 ? 'ma' : 'mak';
+        inpEl.innerHTML = `<span>I want to learn English and <b style="color:var(--accent)">${part}</b></span>${caret}`;
+        setCands(cands3, 0); dbgMs.textContent = '5.0 ms (0 前向)';
+        showKeys([{ label: `输入 "${part}" · 0 次模型前向`, cls: 'pressed' }, { label: '虚线 = ECDICT 词典补齐' }], { left: '960px', top: '570px', center: true });
+        showCaption('半截词 <b>mak</b> 不送进模型：退回词首按前缀过滤 + 词典补齐', '半词处理', { left: '960px', top: '460px', center: true }, prog(dt, 9.0, 9.5));
+      } else if (dt < 21.5) {
+        if (dt < 13.8) {
+          inpEl.innerHTML = `<span>I like eating </span>${caret}`;
+          setCands([{ w:'fresh',g:'新鲜的' },{ w:'fruit',g:'水果' },{ w:'sweet',g:'甜的' },{ w:'dinner',g:'晚餐' },{ w:'out',g:'外出' }], 0);
+          dbgMs.textContent = '20.4 ms';
+          showKeys([{ label: '按住 Ctrl 启动原生中文' }], { left: '960px', top: '570px', center: true });
+          showCaption('想不起英文词？按住 <code>Ctrl</code> 在光标处直接输入中文', '就地中译英', { left: '960px', top: '460px', center: true }, prog(dt, 12.6, 13.1));
+        } else if (dt < 17.2) {
+          const py = dt < 15.0 ? 'bing' : dt < 16.2 ? 'bingqilin' : '冰淇淋';
+          inpEl.innerHTML = `
+            <span>I like eating </span>
+            <span class="ime-inline"><span>${py}</span>${caret}
+              <div class="ime-cand-bar"><span style="font-family:var(--font-mono); color:var(--accent); font-weight:700;">bing'qi'lin</span><span>1. <b>冰淇淋</b>  2. 冰激凌</span></div>
+            </span>
+          `;
+          sugEl.innerHTML = `<div class="sug-msg" style="color:var(--accent);">原生 WS_CHILD 子控件内嵌组词中（无独立小窗）</div>`;
+          dbgMs.textContent = '原生输入桥';
+          showKeys([{ label: '按住 Ctrl (内嵌 EDIT + 独立 HIMC)', cls: 'gold' }], { left: '960px', top: '570px', center: true });
+          showCaption('Windows 原生输入子控件内嵌在光标处 · <b>不弹额外小窗</b>', 'INPUT-004', { left: '960px', top: '460px', center: true }, prog(dt, 13.8, 14.3));
+        } else if (dt < 19.0) {
+          inpEl.innerHTML = `<span>I like eating <b style="border-bottom:2px solid var(--accent)">冰淇淋</b></span>${caret}`;
+          sugEl.innerHTML = `<div class="sug-msg">已写入中文 · 等待「普通空格」确认词边界</div>`;
+          dbgMs.textContent = '等待词边界';
+          showKeys([{ label: '松开 Ctrl (先写回，不翻译)', cls: 'pressed' }, { label: '下一步：普通空格' }], { left: '960px', top: '570px', center: true });
+          showCaption('松开 <code>Ctrl</code> 只回填中文 · <b>普通空格</b> 才确认词边界', '防误触发', { left: '960px', top: '460px', center: true }, prog(dt, 17.2, 17.7));
+        } else {
+          const done = dt >= 19.9;
+          inpEl.innerHTML = done ? `<span>I like eating <b style="color:var(--accent)">ice cream</b> </span>${caret}`
+            : `<span>I like eating <b style="background:var(--accent-wash); padding:0 5px; border-radius:4px;">冰淇淋</b> </span>${caret}`;
+          if (done) { setCands(cands4, 0); dbgMs.textContent = '21.1 ms'; showRipple(t, 61.9, 720, 960); }
+          else { sugEl.innerHTML = `<div class="sug-msg" style="color:var(--accent);">ECDICT 反查 ≤20 候选 → 单步受限选择…</div>`; dbgMs.textContent = '107 ms'; }
+          showKeys([{ label: '普通空格 · 单步替换 ice cream', cls: 'gold' }], { left: '960px', top: '570px', center: true });
+          showCaption('词典反查 ≤20 候选，模型单步选出最贴合语境的 <b>ice cream</b>', 'INPUT-007', { left: '960px', top: '460px', center: true }, prog(dt, 19.0, 19.5));
+        }
+      } else {
+        inpEl.innerHTML = `${caret}`; sugEl.innerHTML = `<div class="sug-msg">预测下一个词…</div>`; dbgMs.textContent = '已发送';
+        showKeys(null); showCaption('按下 <code>Enter</code> 发送完整英文回合', '对话闭环', { left: '960px', bottom: '180px', center: true }, prog(dt, 21.5, 22.0));
+      }
+      showCursor(null);
+    } else {
+      // ACT 5 (66 - 82s): Glosses, Learned & Word Practice
+      const dt = t - 66.0; // 0..16s
+      if (dt < 10.5) {
+        targetsEl.style.display = 'none';
+        headT.textContent = '河岸漫步与词义消歧'; sideT.textContent = '河岸漫步与词义消歧';
+        inkBar.textContent = 'qwen3:8b · 原生 KV 分叉 (并发 2)';
+
+        const z = dt < 1.0 ? easeIO(dt) : dt > 9.6 ? easeIO(1 - (dt - 9.6) / 0.9) : 1.0;
+        setCamera(cam, lerp(960, 1090, z), lerp(540, 315, z), lerp(1.0, 1.26, z), lerp(540, 350, z));
+
+        const clickedWalk = dt >= 7.0;
+        dictCnt.textContent = clickedWalk ? '128' : '127';
+
+        const words = [
+          { en:'We',zh:'我们',st:'learned' }, { en:'walked',zh:'走',st:clickedWalk?'learned':'',hl:dt>=5.4&&dt<8.2 },
+          { en:'along',zh:'沿着',st:'' }, { en:'the',zh:'这',st:'learned' }, { en:'river',zh:'河',st:'' },
+          { en:'bank',zh:dt<2.6?'银行…':'岸',st:dt<2.6?'pending':'' }, { en:'and',zh:'和',st:'learned' },
+          { en:'felt',zh:'感到',st:'' }, { en:'a',zh:'一',st:'learned' },
+          { en:'light',zh:dt<3.2?'灯…':'轻柔的',st:dt<3.2?'pending':'' }, { en:'breeze',zh:'微风',st:'' },
+        ];
+        const vis = Math.min(words.length, Math.floor(2 + (dt / 2.2) * words.length));
+
+        logEl.innerHTML = `
+          <div class="msg me"><span class="role">YOU</span><div style="font:500 21px var(--font-en)">Where did you walk this morning?</div></div>
+          <div class="msg ai"><span class="role">ECHO</span><div class="words-flow">
+            ${words.slice(0, vis).map(w => `<span class="w-tok ${w.st} ${w.hl?'hl':''}"><span class="en">${w.en}</span><span class="zh">${w.zh}</span></span>`).join('')}
+            ${vis >= words.length ? '<span class="w-punct">.</span>' : ''}
+          </div></div>
+          ${dt >= 3.6 ? `
+            <div class="msg ai"><span class="role">ECHO · 语境不足示例 (D3)</span><div class="words-flow">
+              <span class="w-tok learned"><span class="en">The</span><span class="zh">这</span></span>
+              <span class="w-tok degraded hl"><span class="en">bank</span><span class="zh">银行</span>
+                <div class="w-badge">默认释义 · 语境不足 (模型弃选 0)</div>
+              </span>
+              <span class="w-tok"><span class="en">appeared</span><span class="zh">出现</span></span><span class="w-punct">.</span>
+            </div></div>
+          ` : ''}
+        `;
+        sugEl.innerHTML = `<div class="sug-msg">AI 正在回复与选义…</div>`; inpEl.innerHTML = `${caret}`;
+        dbgMs.textContent = 'A/B 交错'; sendEl.className = 'send-btn';
+
+        if (dt >= 4.6 && dt < 9.2) {
+          const gp = easeIO(prog(dt, 4.8, 6.8));
+          const cx = lerp(1180, 363, gp), cyPos = lerp(580, 318, gp);
+          showCursor(cx, cyPos); showRipple(t, 73.0, 363, 318);
+        } else showCursor(null);
+        showKeys(null);
+        showCaption(
+          dt < 6.7 ? '正常词义无下划线（<b>bank → 岸</b>）· 语境不足诚实退回 <b>金色波浪线</b>'
+            : '点击 <b>walked</b> 按词元 <code>walk</code> 标熟 · <b>占位零跳行，后续零推理</b>',
+          dt < 6.7 ? '流式选义' : '词典 127 → 128',
+          { left: '960px', bottom: '80px', center: true },
+          prog(dt, 0.2, 0.8),
+        );
+      } else {
+        // 5B: Wordlist practice (76.5 - 82s)
+        const pdt = dt - 10.5; // 0..5.5s
+        targetsEl.style.display = 'flex';
+        headT.textContent = '练词 · CET6 L1 1-1'; sideT.textContent = '练词 · CET6 L1 1-1';
+        inkBar.textContent = '已导入 .docx 单词表 · 练过 4 个'; dictCnt.textContent = '128';
+        const pZ = easeIO(prog(pdt, 0.0, 0.8));
+        setCamera(cam, lerp(960, 1090, pZ), lerp(540, 265, pZ), lerp(1.0, 1.22, pZ), lerp(540, 320, pZ));
+        const hit = pdt >= 2.0;
+        document.getElementById('e-pill-reunite').className = hit ? 't-pill used' : 't-pill';
+        document.getElementById('e-t-cnt').textContent = hit ? '4/8' : '3/8';
+        logEl.innerHTML = `
+          <div class="msg ai"><span class="role">ECHO · 练词开场</span><div class="words-flow">
+            <span class="w-tok target"><span class="en">Space</span><span class="zh">太空</span></span>
+            <span class="w-tok"><span class="en">travel</span><span class="zh">旅行</span></span>
+            <span class="w-tok learned"><span class="en">lets</span><span class="zh">让</span></span>
+            <span class="w-tok"><span class="en">astronauts</span><span class="zh">宇航员</span></span>
+            <span class="w-tok target"><span class="en">reunite</span><span class="zh">重聚</span></span>
+            <span class="w-tok learned"><span class="en">in</span><span class="zh">在</span></span>
+            <span class="w-tok target"><span class="en">orbit</span><span class="zh">轨道</span></span><span class="w-punct">.</span>
+          </div></div>
+          ${hit ? `
+            <div class="msg me"><span class="role">YOU · 用上目标词 reunite</span><div style="font:500 21px var(--font-en)">We will <b style="color:var(--accent)">reunite</b> in orbit soon.</div></div>
+            <div class="msg ai"><span class="role">ECHO · 转向未练词 gravity</span><div class="words-flow">
+              <span class="w-tok"><span class="en">How</span><span class="zh">如何</span></span>
+              <span class="w-tok learned"><span class="en">does</span><span class="zh">助</span></span>
+              <span class="w-tok"><span class="en">low</span><span class="zh">低</span></span>
+              <span class="w-tok target"><span class="en">gravity</span><span class="zh">重力</span></span>
+              <span class="w-tok"><span class="en">feel</span><span class="zh">感觉</span></span><span class="w-punct">?</span>
+            </div></div>
+          ` : ''}
+        `;
+        showCursor(null); showKeys(null);
+        showCaption('导入 <code>.docx</code> 单词表：用上 <b>reunite</b> 即点亮为墨色块 (3/8 → 4/8)', 'Word 练词', { left: '960px', bottom: '80px', center: true }, prog(pdt, 0.2, 0.7));
+      }
+    }
+  }
+
+  // ---------------- ACT 6: BROWSER EXTENSION v0.6.0 (82 - 106s) ----------------
+  function renderAct6(t) {
+    const dt = t - 82.0; // 0..24s
+    const cam = document.getElementById('s4-cam');
+    const urlEl = document.getElementById('s4-url');
+    const webEl = document.getElementById('s4-web');
+    const ytEl = document.getElementById('s4-yt');
+    const netEl = document.getElementById('s4-net');
+    const popEl = document.getElementById('s4-popover');
+    const popWeb = document.getElementById('s4-pop-web');
+    const popYt = document.getElementById('s4-pop-yt');
+
+    if (dt < 10.0) {
+      // 6A: Webpage Auto-Reader
+      webEl.style.display = 'flex'; ytEl.style.display = 'none'; netEl.style.display = 'none';
+      urlEl.textContent = 'https://en.example.org/reading/river-economics';
+      popEl.style.display = (dt >= 1.0 && dt < 4.0) ? 'flex' : 'none';
+      popWeb.style.display = 'flex'; popYt.style.display = 'none';
+      const enabled = dt >= 2.4, modelDone = dt >= 4.6, clickedBank = dt >= 7.8;
+
+      document.getElementById('s4-pop-state').textContent = enabled ? '已开启' : '未开启';
+      document.getElementById('s4-pop-btn').textContent = enabled ? '关闭并还原本页' : '开启本页伴读';
+      document.getElementById('s4-pop-auto').className = dt >= 3.1 ? 'chk on' : 'chk';
+      document.getElementById('s4-pop-auto').textContent = dt >= 3.1 ? '✓' : '';
+
+      const z = dt < 4.2 ? 0 : easeIO(prog(dt, 4.2, 5.4));
+      setCamera(cam, 960, lerp(540, 380, z), lerp(1.0, 1.24, z), lerp(540, 430, z));
+
+      const p1 = [
+        ['Boats','船',0],['anchored','停泊',0],['quietly','安静地',0],['near','靠近',0],['the','',1],
+        ['river','河',0],['bank', modelDone?'岸':(enabled?'银行…':''),0,!modelDone],['while','当',0],
+        ['merchants','商人',0],['visited','拜访',0],['the','',1],['central','中央的',0],
+        ['bank', modelDone?'银行':(enabled?'岸…':''),clickedBank,!modelDone],['downtown','市中心',0]
+      ];
+      document.getElementById('s4-p1').innerHTML = p1.map(([e,zh,k,p]) => !enabled ? `<span>${e}</span>`
+        : `<span class="rw ${k?'known':''} ${p?'pending':''}"><span class="en">${e}</span><span class="zh">${zh}</span></span>`).join(' ');
+      const p2 = [['Contrast','对比度'],['adapts','适应'],['live','实时'],['page','网页'],['themes','主题'],['without','无需'],['retranslating','重译']];
+      document.getElementById('s4-p2').innerHTML = p2.map(([e,zh]) => !enabled ? `<span>${e}</span>`
+        : `<span class="rw dark"><span class="en">${e}</span><span class="zh">${zh}</span></span>`).join(' ');
+      const p3 = [['Learn','学习',0],['more','更多',0],['in','',1],['our','我们的',0],['reading','阅读',0],['guide','指南',0]];
+      document.getElementById('s4-p3').innerHTML = `<span>链接内 <code>Alt+点击</code>：</span>` + p3.map(([e,zh,k],i) => !enabled
+        ? `<span style="${i>=4?'color:#1A5FB4;text-decoration:underline':''}">${e}</span>`
+        : `<span class="rw ${i>=4?'link':''} ${k?'known':''}"><span class="en">${e}</span><span class="zh">${zh}</span></span>`).join(' ');
+
+      if (dt < 2.5) {
+        const gp = easeIO(prog(dt, 0.2, 1.0));
+        showCursor(lerp(1320, 1810, gp), lerp(240, 32, gp)); showRipple(t, 83.0, 1810, 32);
+      } else if (dt < 4.0) {
+        showCursor(1720, 184); showRipple(t, 84.4, 1720, 184);
+      } else if (dt >= 5.6) {
+        const gp = easeIO(prog(dt, 5.7, 7.6));
+        showCursor(lerp(1380, 1214, gp), lerp(440, 194, gp)); showRipple(t, 89.8, 1214, 194);
+      } else showCursor(null);
+      showKeys(null);
+      showCaption(
+        dt < 4.5 ? '统一扩展 <code>v0.6.0</code>：可见段落按 ~600 字分块，先出词典短义再流式选义'
+          : '<code>color-mix</code> 自适应深浅卡片 · <b>点击 bank 原位隐藏，零重译整页</b>',
+        dt < 4.5 ? '网页伴读' : 'WEB-006/008',
+        { left: '960px', bottom: '74px', center: true },
+        prog(dt, 0.2, 0.8),
+      );
+    } else if (dt < 20.0) {
+      // 6B: YouTube Alternating 2-Slot Captions
+      const ydt = dt - 10.0; // 0..10s
+      setCamera(cam, 960, 540, 1.0, 540);
+      webEl.style.display = 'none'; ytEl.style.display = 'flex'; netEl.style.display = 'none';
+      urlEl.textContent = 'https://www.youtube.com/watch?v=dQwEchoDemo9';
+      popEl.style.display = (ydt >= 0.3 && ydt < 3.0) ? 'flex' : 'none';
+      popWeb.style.display = 'none'; popYt.style.display = 'flex';
+      showCursor(null); showKeys(null);
+
+      const cues = [
+        { text: 'We walked along the river bank', g: ['我们', '走', '沿着', '', '河', '岸'] },
+        { text: 'before opening a bank account', g: ['在…前', '开立', '', '银行', '账户'] },
+        { text: 'and watching the light boats pass', g: ['和', '观看', '', '轻快的', '船', '经过'] },
+      ];
+      const step = ydt < 3.2 ? 0 : ydt < 6.6 ? 1 : 2;
+      const s0 = document.getElementById('s4-yt-s0'), s1 = document.getElementById('s4-yt-s1');
+      const mk = (c) => c.text.split(' ').map((w, i) => `<span class="yt-tok"><span class="en">${w}</span><span class="zh">${c.g[i] || ''}</span></span>`).join('');
+      if (step === 0) {
+        s0.className = 'yt-slot'; s0.innerHTML = `<span style="color:#ACA593; font-size:17px;">（上方历史字幕槽 · 预留固定高度不跳行）</span>`;
+        s1.className = 'yt-slot cur'; s1.innerHTML = mk(cues[0]);
+      } else if (step === 1) {
+        s0.className = 'yt-slot cur'; s0.innerHTML = mk(cues[1]);
+        s1.className = 'yt-slot hist'; s1.innerHTML = mk(cues[0]);
+      } else {
+        s0.className = 'yt-slot hist'; s0.innerHTML = mk(cues[1]);
+        s1.className = 'yt-slot cur'; s1.innerHTML = mk(cues[2]);
+      }
+      document.getElementById('s4-pop-cap').textContent = cues[step].text;
+      document.getElementById('s4-yt-time').textContent = `01:${String(12 + Math.floor(ydt)).padStart(2, '0')}.${Math.floor((ydt % 1) * 10)}`;
+      document.getElementById('s4-yt-bar').style.width = `${26 + (ydt / 10.0) * 60}%`;
+
+      const px = 160 + (ydt / 10.0) * 1240;
+      const lx = px + 110;
+      document.getElementById('s4-yt-svg').innerHTML = `
+        <rect x="40" y="34" width="1620" height="26" rx="6" fill="#171A19" stroke="#343936"/>
+        <rect x="160" y="34" width="360" height="26" rx="4" fill="rgba(226,218,198,.16)"/>
+        <text x="340" y="52" text-anchor="middle" font-size="13.5" fill="#E2DAC6" font-weight="600">Cue #1 (bank → 岸)</text>
+        <rect x="560" y="34" width="360" height="26" rx="4" fill="rgba(226,218,198,.16)"/>
+        <text x="740" y="52" text-anchor="middle" font-size="13.5" fill="#E2DAC6" font-weight="600">Cue #2 (bank → 银行)</text>
+        <rect x="960" y="34" width="390" height="26" rx="4" fill="rgba(226,218,198,.16)"/>
+        <text x="1155" y="52" text-anchor="middle" font-size="13.5" fill="#E2DAC6" font-weight="600">Cue #3 (light → 轻快的)</text>
+        <rect x="${px}" y="28" width="110" height="38" rx="6" fill="rgba(217,164,65,.18)" stroke="#D9A441" stroke-width="2" stroke-dasharray="5 3"/>
+        <line x1="${px}" y1="18" x2="${px}" y2="70" stroke="#FBFAF7" stroke-width="3"/>
+        <text x="${px}" y="13" text-anchor="middle" font-size="13" font-weight="700" fill="#FBFAF7">播放点 t</text>
+        <text x="${lx + 10}" y="13" font-size="13" font-weight="700" fill="#D9A441">+12 帧预取窗（提前选义不早显 · 译完存本地）</text>
+      `;
+      showCaption('YouTube 上下双槽交替 · <b>提前 12 帧预取</b> · 译完存本地，重开零重算', 'YT-002~010', { left: '80px', top: '122px' }, prog(ydt, 0.2, 0.8));
+    } else {
+      // 6C: LAN Shared Host & Privacy (102 - 106s)
+      const ndt = dt - 20.0; // 0..4s
+      setCamera(cam, 960, 540, 1.0, 540);
+      webEl.style.display = 'none'; ytEl.style.display = 'none'; netEl.style.display = 'flex';
+      popEl.style.display = 'none'; showCursor(null); showKeys(null);
+      urlEl.textContent = 'echo-serve --share — 多设备共用一台 Echo 主机';
+      const pktX = lerp(520, 1140, (ndt * 0.85) % 1);
+      document.getElementById('s4-net-svg').innerHTML = `
+        <rect x="20" y="30" width="500" height="480" rx="18" fill="#F3F1EC" stroke="#D5D1C8" stroke-width="2"/>
+        <text x="56" y="78" font-size="16" font-weight="700" fill="#7F5E0F">多台设备 · Edge / Chrome 扩展</text>
+        <text x="56" y="122" font-size="26" font-weight="800" fill="#26231E">仅发可见文本分块</text>
+        <rect x="56" y="154" width="428" height="72" rx="10" fill="#FBFAF7" stroke="#D5D1C8"/>
+        <text x="78" y="198" font-size="18" font-weight="600" fill="#26231E">~600字原文分块 + web: / yt: 键</text>
+        <rect x="56" y="250" width="428" height="220" rx="12" fill="#FBFAF7" stroke="#B23A2A" stroke-dasharray="6 4"/>
+        <text x="78" y="290" font-size="16" font-weight="700" fill="#B23A2A">严守隐私边界（绝不发送）：</text>
+        <text x="78" y="334" font-size="18" fill="#6A6458" text-decoration="line-through">完整 HTML · 页面 URL</text>
+        <text x="78" y="372" font-size="18" fill="#6A6458" text-decoration="line-through">Cookie · 表单 / 输入框</text>
+        <text x="78" y="424" font-size="15.5" fill="#6A6458">跳过代码区、iframe、ruby 节点</text>
+
+        <line x1="524" y1="270" x2="1156" y2="270" stroke="#7F5E0F" stroke-width="3" stroke-dasharray="10 8"/>
+        <circle cx="${pktX}" cy="270" r="11" fill="#7F5E0F"/>
+        <rect x="700" y="205" width="280" height="40" rx="9" fill="#26231E"/>
+        <text x="840" y="231" text-anchor="middle" font-size="15" font-weight="700" fill="#D9A441">Bearer 密钥 · 仅 4 个伴读接口</text>
+
+        <rect x="1160" y="30" width="500" height="480" rx="18" fill="#FBFAF7" stroke="#26231E" stroke-width="2.5"/>
+        <text x="1196" y="78" font-size="16" font-weight="700" fill="#7F5E0F">主机 Echo (echo-serve --share)</text>
+        <text x="1196" y="122" font-size="26" font-weight="800" fill="#26231E">0.0.0.0:8040</text>
+        <rect x="1196" y="154" width="428" height="72" rx="10" fill="#F3F1EC"/>
+        <text x="1218" y="198" font-size="19" font-weight="700" fill="#26231E">1 份 qwen3:8b + 1 份 user.db</text>
+        <rect x="1196" y="250" width="428" height="220" rx="12" fill="#F3F1EC"/>
+        <text x="1218" y="294" font-size="17" font-weight="700" fill="#26231E">其他设备无需装模型或词典</text>
+        <text x="1218" y="338" font-size="16" fill="#6A6458">• 主界面与输入桥锁定 127.0.0.1</text>
+        <text x="1218" y="376" font-size="16" fill="#6A6458">• 多端学习标熟记录约 15 秒同步</text>
+        <text x="1218" y="414" font-size="16" fill="#6A6458">• 鉴权密钥存于 extension-key.txt</text>
+      `;
+      showCaption('只发可见原文分块 · <code>--share</code> 让多设备共用一台本地 GPU', 'NET-001', { left: '960px', bottom: '42px', center: true }, prog(ndt, 0.2, 0.7));
+    }
+  }
+
+  // ---------------- ACT 7: RESULTS SLAM & OUTRO (106 - 112s) ----------------
+  function renderAct7(t) {
+    const dt = t - 106.0; // 0..6.0s
+    const slamEl = document.getElementById('s7-slam');
+    const outroEl = document.getElementById('s7-outro');
+    showCursor(null); showKeys(null); showCaption(null);
+
+    if (dt < 2.8) {
+      slamEl.style.display = 'flex'; outroEl.style.display = 'none';
+      const cards = [
+        { k: '逐击键输入预测 (p50)', n: '5.3 ms', s: '100% ≤ 100ms · hit@5 94%（提示词工程 358 ms）', hero: true, at: 0.0 },
+        { k: '整段回复 + 全部释义上屏', n: '2.37 s', s: '对比 API 受限 5.38 s · 3–5 词在正文结束前到达', hero: false, at: 0.25 },
+        { k: '多义词词典受限选义 (14 样例)', n: '14 / 14', s: '含 3 例诚实弃选 0（API 受限 10/14 · 自由翻译合词典 5/14）', hero: true, at: 0.5 },
+        { k: '千次分叉回收 · 磁盘 KV 读回', n: '26.12 s', s: '1,132 次分叉 = 1,132 释放零泄漏 · 1,797 tok 读回 128 ms', hero: false, at: 0.75 },
+      ];
+      document.getElementById('s7-grid').innerHTML = cards.map(c => {
+        const p = spring(prog(dt, c.at, c.at + 0.45));
+        return `
+          <div class="slam-card ${c.hero ? 'hero' : ''}" style="opacity:${clamp(p*2)}; transform:scale(${0.92 + 0.08 * p});">
+            <div><div style="font:700 16px var(--font-num); color:var(--text-2);">${c.k}</div><div class="slam-num" style="margin-top:16px;">${c.n}</div></div>
+            <div class="slam-sub">${c.s}</div>
+          </div>
+        `;
+      }).join('');
+    } else {
+      slamEl.style.display = 'none'; outroEl.style.display = 'flex';
+      const odt = dt - 2.8; // 0..3.2s
+      const pIn = spring(prog(odt, 0.0, 0.5));
+      const pOut = 1.0 - prog(odt, 2.2, 3.2);
+      outroEl.style.opacity = clamp(pIn * pOut);
+      outroEl.style.transform = `scale(${0.95 + 0.05 * pIn})`;
+    }
+  }
+
+  // ---------------- Ink-Bar Full-Screen Transition Wipes ----------------
+  function renderWipe(t) {
+    const wipe = document.getElementById('wipe');
+    const lbl = document.getElementById('wipe-label');
+    const transitions = [
+      [7.5,   8.2,   'Core Architecture', '最核心的两大机制', '#121414'],
+      [41.4,  42.2,  'Echo Live', '实际使用录制', '#26231E'],
+      [81.5,  82.2,  'Echo 伴读 0.6.0', '网页 · YouTube · 局域网共享', '#26231E'],
+      [105.5, 106.2, 'EVAL-002', 'RTX 4080 Laptop 单卡实测', '#26231E'],
+    ];
+    for (const [a, b, en, zh, bg] of transitions) {
+      if (t >= a && t <= b) {
+        const u = (t - a) / (b - a);
+        wipe.style.display = 'flex'; wipe.style.background = bg;
+        lbl.innerHTML = `${en} <span>${zh}</span>`;
+        if (u < 0.45) {
+          wipe.style.clipPath = `inset(0 ${(1 - easeIO(u / 0.45)) * 100}% 0 0)`;
+        } else if (u < 0.58) {
+          wipe.style.clipPath = `inset(0 0% 0 0)`;
+        } else {
+          wipe.style.clipPath = `inset(0 0 0 ${easeIO((u - 0.58) / 0.42) * 100}%)`;
+        }
+        return;
+      }
+    }
+    wipe.style.display = 'none';
+  }
+
+  // ---------------- Master Render Entrypoint ----------------
+  window.renderAt = function renderAt(t) {
+    t = clamp(t, 0, TOTAL);
+    showRipple(t, -10, 0, 0);
+
+    const isDark = t >= 8.0 && t < 42.0;
+    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+
+    const active =
+      t < 8.0 ? 'act1' :
+      t < 24.0 ? 'act2' :
+      t < 42.0 ? 'act3' :
+      t < 82.0 ? 'act45' :
+      t < 106.0 ? 'act6' : 'act7';
+
+    ['act1', 'act2', 'act3', 'act45', 'act6', 'act7'].forEach(id => {
+      document.getElementById(id).classList.toggle('active', id === active);
+    });
+
+    if (active === 'act1') {
+      showCaption(null); showKeys(null); showCursor(null);
+      renderAct1(t);
+    } else if (active === 'act2') {
+      showKeys(null); showCursor(null);
+      renderAct2(t);
+    } else if (active === 'act3') {
+      showKeys(null); showCursor(null);
+      renderAct3(t);
+    } else if (active === 'act45') {
+      renderAct45(t);
+    } else if (active === 'act6') {
+      renderAct6(t);
+    } else {
+      renderAct7(t);
+    }
+
+    renderWipe(t);
+  };
+
+  renderAt(0);
+  if (location.search.includes('preview=1')) {
+    const startMs = performance.now();
+    const loop = (now) => {
+      renderAt(((now - startMs) / 1000) % TOTAL);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>

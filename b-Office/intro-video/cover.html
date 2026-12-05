@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Echo · Video Cover</title>
+<style>
+  :root {
+    --canvas: #FBFAF7;
+    --surface: #F3F1EC;
+    --surface-2: #EBE9E4;
+    --text: #26231E;
+    --text-2: #6A6458;
+    --accent: #7F5E0F;
+    --accent-wash: rgba(127,94,15,.12);
+    --hairline-2: #D5D1C8;
+    --ink: #26231E;
+    --on-ink: #FBFAF7;
+    --gold: #D9A441;
+    --teal: #588c80;
+    --teal-light: #6FA89B;
+    --font: "Noto Sans SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+    --font-en: "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --font-num: "Bahnschrift", "Segoe UI", "Noto Sans SC", sans-serif;
+    --font-mono: "Cascadia Mono", "Consolas", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--canvas); color: var(--text);
+    font: 18px/1.45 var(--font); -webkit-font-smoothing: antialiased;
+  }
+  .poster {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--canvas);
+    display: grid; grid-template-columns: 980px 1fr; gap: 48px; padding: 72px 84px;
+    align-items: center;
+  }
+  .bg-grid {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(38,35,30,.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(38,35,30,.045) 1px, transparent 1px);
+    background-size: 96px 96px;
+  }
+
+  /* Left Editorial Column */
+  .col-left {
+    position: relative; z-index: 5; display: flex; flex-direction: column; gap: 36px;
+  }
+  .brand-row {
+    display: flex; align-items: center; gap: 20px;
+  }
+  .brand-word {
+    font: 800 58px/1 var(--font-en); letter-spacing: -.035em;
+  }
+  .ink-bar {
+    flex: 1; height: 40px; border-radius: 9px; background: var(--ink); color: var(--on-ink);
+    display: flex; align-items: center; justify-content: flex-end; padding: 0 18px; gap: 12px;
+    font: 700 17px var(--font-num);
+  }
+  .ink-bar .g { color: var(--gold); }
+
+  .headline {
+    margin: 0; font: 900 94px/1.14 var(--font); letter-spacing: -.035em;
+  }
+  .headline .hi {
+    color: var(--accent);
+    text-decoration: underline; text-decoration-thickness: 6px; text-underline-offset: 12px;
+  }
+  .sub-tags {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    font: 700 29px/1.3 var(--font); color: var(--text-2);
+  }
+  .sub-tags .pill {
+    padding: 8px 20px; border-radius: 10px; background: var(--surface);
+    border: 1.5px solid var(--hairline-2); color: var(--text);
+  }
+  .sub-tags .pill.ink {
+    background: var(--ink); color: var(--on-ink); border-color: var(--ink);
+  }
+  .sub-tags .pill.ink b { color: var(--gold); font-weight: 800; }
+
+  .metrics-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 8px;
+  }
+  .metric-card {
+    padding: 24px 26px; border-radius: 18px; background: var(--surface);
+    border: 1.5px solid var(--hairline-2); display: flex; flex-direction: column; gap: 6px;
+  }
+  .metric-card.main {
+    background: var(--canvas); border: 2px solid var(--ink);
+  }
+  .metric-val { font: 800 52px/1.05 var(--font-num); color: var(--accent); letter-spacing: -.025em; }
+  .metric-lbl { font: 700 20px var(--font); color: var(--text); }
+  .metric-sub { font: 15px var(--font); color: var(--text-2); }
+
+  /* Right Visual Showcase Stack */
+  .col-right {
+    position: relative; z-index: 5; height: 936px; display: flex; flex-direction: column;
+    justify-content: space-between; gap: 26px;
+  }
+
+  /* Upper Card: Echo UI + Extension Glosses */
+  .ui-card {
+    background: var(--canvas); border: 2px solid var(--ink); border-radius: 22px;
+    padding: 26px 32px; display: flex; flex-direction: column; gap: 20px;
+    box-shadow: 0 22px 50px rgba(38,35,30,.10);
+  }
+  .ui-top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 14px; border-bottom: 1px solid var(--hairline-2);
+  }
+  .ui-top .badge {
+    display: inline-flex; align-items: center; gap: 8px; font: 700 17px var(--font);
+  }
+  .ui-top .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .ui-top .ext-pill {
+    padding: 5px 14px; border-radius: 8px; background: var(--ink); color: var(--on-ink);
+    font: 700 14.5px var(--font-num);
+  }
+  .ui-top .ext-pill b { color: var(--gold); }
+
+  .gloss-row {
+    display: flex; align-items: flex-start; gap: 11px; flex-wrap: nowrap; justify-content: space-between;
+    padding: 15px 18px; border-radius: 14px; background: var(--surface);
+  }
+  .wt {
+    display: inline-flex; flex-direction: column; align-items: center; padding: 2px 5px; border-radius: 8px;
+  }
+  .wt .en { font: 600 28px/1.25 var(--font-en); }
+  .wt .zh { font: 600 15px/1.3 var(--font); color: var(--text-2); }
+  .wt.gold { background: var(--ink); color: var(--on-ink); padding: 2px 12px; }
+  .wt.gold .zh { color: var(--gold); }
+  .wt.known .zh { visibility: hidden; }
+
+  .comp-preview {
+    border: 1.5px solid var(--ink); border-radius: 14px; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 10px; background: var(--canvas);
+  }
+  .cands {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  }
+  .cand {
+    padding: 8px 12px; border-radius: 10px; background: var(--surface);
+    display: flex; flex-direction: column;
+  }
+  .cand.sel { background: var(--ink); color: var(--on-ink); }
+  .cand .t { font: 700 20px/1.2 var(--font-en); display: flex; gap: 7px; align-items: baseline; }
+  .cand .n { font: 700 13px var(--font-num); color: var(--accent); }
+  .cand.sel .n { color: var(--gold); }
+  .cand .g { font: 500 14px var(--font); color: var(--text-2); padding-left: 16px; }
+  .cand.sel .g { color: #ACA593; }
+  .typed-line {
+    font: 600 22px var(--font-en); display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 6px 0;
+  }
+
+  /* Lower Dark Card: Prefix Cache + KV Fork Schematic */
+  .kv-card {
+    flex: 1; background: #121414; color: #E2DAC6; border: 2px solid #26231E;
+    border-radius: 22px; padding: 26px 32px; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 24px 56px rgba(18,20,20,.22);
+  }
+  .kv-head {
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .kv-head .k { font: 700 16px var(--font-num); color: var(--gold); letter-spacing: .04em; }
+  .kv-head .r { font: 700 15px var(--font-num); color: var(--teal-light); }
+</style>
+</head>
+<body>
+<div class="poster">
+  <div class="bg-grid"></div>
+
+  <!-- Left Editorial Poster Column -->
+  <div class="col-left">
+    <div class="brand-row">
+      <span class="brand-word">Echo</span>
+      <div class="ink-bar">
+        <span>2026-040</span><span class="g">·</span>
+        <span>本地单卡 · 统一扩展 v0.6.0</span>
+      </div>
+    </div>
+
+    <h1 class="headline">
+      说不连贯英语<br>
+      也能和 <span class="hi">AI 聊</span>
+    </h1>
+
+    <div class="sub-tags">
+      <span class="pill ink"><b>前缀缓存</b> 复用</span>
+      <span class="pill ink"><b>KV 分支</b> 翻译</span>
+      <span class="pill">网页 &amp; YouTube 伴读</span>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-card main">
+        <span class="metric-val">5.3 ms</span>
+        <span class="metric-lbl">逐键下一词预测</span>
+        <span class="metric-sub">hit@5 94% · 词内 0 前向</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-val">14 / 14</span>
+        <span class="metric-lbl">词典受限选义</span>
+        <span class="metric-sub">含诚实弃选 · 不编造中文</span>
+      </div>
+      <div class="metric-card main">
+        <span class="metric-val">1 GPU</span>
+        <span class="metric-lbl">4,096 统一 KV 池</span>
+        <span class="metric-sub">绝不加载第二个模型</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Staggered Visual Showcase -->
+  <div class="col-right">
+    <!-- Upper Card: Live Echo UI & Extension Glosses -->
+    <div class="ui-card">
+      <div class="ui-top">
+        <span class="badge"><span class="dot"></span>逐词辅助造句 &amp; 语境释义</span>
+        <span class="ext-pill"><b>v0.6.0</b> 网页 · YouTube 伴读</span>
+      </div>
+
+      <div class="gloss-row">
+        <span class="wt"><span class="en">along</span><span class="zh">沿着</span></span>
+        <span class="wt known"><span class="en">the</span><span class="zh">这</span></span>
+        <span class="wt"><span class="en">river</span><span class="zh">河</span></span>
+        <span class="wt gold"><span class="en">bank</span><span class="zh">岸 ✓</span></span>
+        <span class="wt"><span class="en">and</span><span class="zh">和</span></span>
+        <span class="wt"><span class="en">central</span><span class="zh">中央</span></span>
+        <span class="wt gold"><span class="en">bank</span><span class="zh">银行 ✓</span></span>
+      </div>
+
+      <div class="comp-preview">
+        <div class="cands">
+          <div class="cand sel">
+            <div class="t"><span class="n">1</span><span>English</span></div>
+            <div class="g">英语 · Shift+空格</div>
+          </div>
+          <div class="cand">
+            <div class="t"><span class="n">2</span><span>how</span></div>
+            <div class="g">如何</div>
+          </div>
+          <div class="cand">
+            <div class="t"><span class="n">3</span><span>more</span></div>
+            <div class="g">更多</div>
+          </div>
+        </div>
+        <div class="typed-line">
+          <span>I want to learn <span style="display:inline-block; width:2.5px; height:22px; background:#7F5E0F; vertical-align:middle;"></span></span>
+          <span style="font:700 15px var(--font); color:var(--accent);">Ctrl 就地中译英 · 点击标熟零跳行</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lower Dark Card: Prefix Cache + KV Branching SVG -->
+    <div class="kv-card">
+      <div class="kv-head">
+        <span class="k">C++ NATIVE KERNEL · LIBLLAMA.DLL</span>
+        <span class="r">单份 qwen3:8b · 零拷贝共享前缀</span>
+      </div>
+
+      <svg viewBox="0 0 770 360" style="width:100%; flex:1;">
+        <!-- seq0 Prefix Row -->
+        <rect x="4" y="14" width="236" height="72" rx="12" fill="#1D201F" stroke="#6FA89B" stroke-width="2"/>
+        <text x="122" y="45" text-anchor="middle" fill="#E2DAC6" font-size="18" font-weight="700">Sys + 历史前缀</text>
+        <text x="122" y="70" text-anchor="middle" fill="#6FA89B" font-size="14" font-family="Bahnschrift, sans-serif">LCP 复用 (seq0)</text>
+
+        <rect x="256" y="14" width="144" height="72" rx="12" fill="#1D201F" stroke="#6FA89B" stroke-width="2"/>
+        <text x="328" y="56" text-anchor="middle" fill="#E2DAC6" font-size="22" font-weight="600">river</text>
+
+        <rect x="416" y="14" width="166" height="72" rx="12" fill="#D9A441" stroke="#FBFAF7" stroke-width="2.5"/>
+        <text x="499" y="57" text-anchor="middle" fill="#121414" font-size="24" font-weight="800">bank</text>
+
+        <rect x="598" y="14" width="168" height="72" rx="12" fill="#191C1B" stroke="#343936" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="682" y="45" text-anchor="middle" fill="#ACA593" font-size="18" font-weight="600">A 路继续</text>
+        <text x="682" y="70" text-anchor="middle" fill="#6A6458" font-size="14">不偷看后文</text>
+
+        <!-- Causal Laser -->
+        <line x1="590" y1="6" x2="590" y2="104" stroke="#D9A441" stroke-width="2.5" stroke-dasharray="5 4"/>
+
+        <!-- Bezier Fork Conduits -->
+        <path d="M 499 88 C 499 162, 195 135, 195 206" fill="none" stroke="#D9A441" stroke-width="3.5"/>
+        <path d="M 499 88 C 499 162, 575 135, 575 206" fill="none" stroke="#D9A441" stroke-width="3.5"/>
+        <circle cx="320" cy="144" r="6.5" fill="#FBFAF7"/>
+        <circle cx="566" cy="176" r="6.5" fill="#FBFAF7"/>
+
+        <rect x="334" y="128" width="290" height="34" rx="8" fill="#1D201F" stroke="#D9A441" stroke-width="1.5"/>
+        <text x="479" y="150" text-anchor="middle" fill="#D9A441" font-size="15" font-family="Cascadia Mono, monospace" font-weight="700">llama_memory_seq_cp</text>
+
+        <!-- Branches B1 & B2 -->
+        <rect x="4" y="210" width="370" height="136" rx="16" fill="#1D201F" stroke="#D9A441" stroke-width="2"/>
+        <text x="28" y="246" fill="#D9A441" font-size="19" font-weight="800">B1 (seq1) · 受限 Trie</text>
+        <text x="28" y="278" fill="#ACA593" font-size="15.5">1 步词典选义 · 译完 seq_rm 释放</text>
+        <rect x="28" y="294" width="120" height="36" rx="8" fill="#D9A441"/>
+        <text x="88" y="318" text-anchor="middle" fill="#121414" font-size="18" font-weight="800">岸 ✓</text>
+        <rect x="160" y="294" width="110" height="36" rx="8" fill="#2A2D2C"/>
+        <text x="215" y="318" text-anchor="middle" fill="#ACA593" font-size="16">0 弃选</text>
+
+        <rect x="396" y="210" width="370" height="136" rx="16" fill="#1D201F" stroke="#6FA89B" stroke-width="2"/>
+        <text x="420" y="246" fill="#6FA89B" font-size="19" font-weight="800">B2 (seq2) · 同批双路</text>
+        <text x="420" y="278" fill="#ACA593" font-size="15.5">网页一次预填 + 磁盘读回 128 ms</text>
+        <rect x="420" y="294" width="136" height="36" rx="8" fill="#6FA89B"/>
+        <text x="488" y="318" text-anchor="middle" fill="#121414" font-size="18" font-weight="800">银行 ✓</text>
+        <rect x="568" y="294" width="174" height="36" rx="8" fill="#2A2D2C"/>
+        <text x="655" y="318" text-anchor="middle" fill="#E2DAC6" font-size="15" font-family="Cascadia Mono, monospace">select_batch</text>
+      </svg>
+    </div>
+  </div>
+</div>
+</body>
+</html>
